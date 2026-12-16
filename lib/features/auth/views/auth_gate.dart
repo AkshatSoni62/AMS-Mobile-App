@@ -1,0 +1,24 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../viewmodels/auth_viewmodel.dart';
+import 'login_screen.dart';
+import 'role_router.dart';
+
+/// Decides what to show: splash, login, or the user's role home.
+class AuthGate extends ConsumerWidget {
+  const AuthGate({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final auth = ref.watch(authViewModelProvider);
+
+    if (auth.status == AuthStatus.initializing) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (auth.status == AuthStatus.signedIn && auth.session != null) {
+      return RoleRouter(session: auth.session!);
+    }
+    return const LoginScreen();
+  }
+}
