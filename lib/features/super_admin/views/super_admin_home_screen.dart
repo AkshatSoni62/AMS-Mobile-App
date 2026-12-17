@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/widgets/placeholder_home.dart';
 import '../../../data/models/user_session.dart';
+import 'super_admin_shell.dart';
 
 class SuperAdminHomeScreen extends StatelessWidget {
   const SuperAdminHomeScreen({super.key, required this.session});
@@ -10,6 +10,6 @@ class SuperAdminHomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PlaceholderHome(title: 'Super Admin', session: session);
+    return SuperAdminShell(session: session);
   }
 }

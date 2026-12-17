@@ -47,10 +47,19 @@ class AuthRepository {
 
     final name = (user['name'] ?? '') as String;
     final email = (user['email'] ?? '') as String;
+    final phone = (user['phone'] ?? '') as String;
+    final createdAt = user['createdAt'] is Timestamp
+        ? (user['createdAt'] as Timestamp).toDate()
+        : null;
 
     if (user['isSuperAdmin'] == true) {
       return UserSession(
-          uid: uid, name: name, email: email, role: Roles.superAdmin);
+          uid: uid,
+          name: name,
+          email: email,
+          role: Roles.superAdmin,
+          phone: phone,
+          createdAt: createdAt);
     }
 
     final orgIds = List<String>.from(user['organizationIds'] ?? const []);
@@ -64,7 +73,7 @@ class AuthRepository {
     // Members are read before the organization, because the rules still allow
     // you to read your own membership when the organization is deactivated.
     final memberSnap =
-        await orgRef.collection(Collections.members).doc(uid).get();
+    await orgRef.collection(Collections.members).doc(uid).get();
     final member = memberSnap.data();
     if (member == null) {
       throw const AuthFailure('You are not a member of this organization.');
@@ -102,6 +111,8 @@ class AuthRepository {
       role: role,
       orgId: orgId,
       orgName: org['name'] as String?,
+      phone: phone,
+      createdAt: createdAt,
     );
   }
 }

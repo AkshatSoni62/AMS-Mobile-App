@@ -131,6 +131,19 @@ class AuthViewModel extends Notifier<AuthState> {
 
   Future<void> logout() => _repo.signOut();
 
+  /// Reloads the session from Firestore (used after the profile is edited,
+  /// so the new name shows everywhere in the app).
+  Future<void> refreshSession() async {
+    final current = state.session;
+    if (current == null) return;
+    try {
+      final fresh = await _repo.loadSession(current.uid);
+      if (!_disposed) state = state.copyWith(session: fresh);
+    } catch (_) {
+      // Keep the old session if reloading fails.
+    }
+  }
+
   bool _isOffline(String code) =>
       code == 'unavailable' || code == 'network-request-failed';
 

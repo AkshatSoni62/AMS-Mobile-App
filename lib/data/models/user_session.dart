@@ -7,6 +7,8 @@ class UserSession {
     required this.role,
     this.orgId,
     this.orgName,
+    this.phone = '',
+    this.createdAt,
   });
 
   final String uid;
@@ -15,5 +17,7 @@ class UserSession {
   final String role; // superAdmin | orgAdmin | assetManager | employee
   final String? orgId; // null for Super Admin
   final String? orgName;
+  final String phone; // empty when not added yet
+  final DateTime? createdAt; // when the account was created
 }
 

@@ -26,7 +26,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   }
 
   Future<void> _send() async {
-    final email = _email.text.trim();
+    final email = _email.text.trim().toLowerCase();
     if (!email.contains('@')) {
       setState(() {
         _message = 'Enter a valid email address.';

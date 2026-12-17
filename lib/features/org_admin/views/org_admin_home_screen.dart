@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/widgets/placeholder_home.dart';
 import '../../../data/models/user_session.dart';
+import 'org_admin_shell.dart';
 
+/// The role router opens this screen for an Org Admin.
+/// It simply shows the bottom-navigation frame.
 class OrgAdminHomeScreen extends StatelessWidget {
   const OrgAdminHomeScreen({super.key, required this.session});
 
@@ -10,6 +12,6 @@ class OrgAdminHomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PlaceholderHome(title: 'Organization Admin', session: session);
+    return OrgAdminShell(session: session);
   }
 }
