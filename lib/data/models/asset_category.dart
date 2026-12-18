@@ -9,9 +9,9 @@ class SuggestedType {
   final String name;
 
   factory SuggestedType.fromMap(Map<String, dynamic> map) => SuggestedType(
-    id: (map['id'] ?? '') as String,
-    name: (map['name'] ?? '') as String,
-  );
+        id: (map['id'] ?? '') as String,
+        name: (map['name'] ?? '') as String,
+      );
 
   Map<String, dynamic> toMap() => {'id': id, 'name': name};
 }
@@ -24,6 +24,8 @@ class AssetCategory {
     required this.status,
     required this.attributes,
     required this.suggestedTypes,
+    this.scope = 'global', // NEW
+    this.orgId, // NEW
   });
 
   final String id;
@@ -32,8 +34,11 @@ class AssetCategory {
   final String status; // active | inactive
   final List<AttributeDef> attributes;
   final List<SuggestedType> suggestedTypes;
+  final String scope; // NEW: "global" (all organizations) or "org" (one only)
+  final String? orgId; // NEW: null for global, the organization id for "org"
 
   bool get isActive => status == 'active';
+  bool get isGlobal => scope == 'global'; // NEW
 
   factory AssetCategory.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final d = doc.data() ?? <String, dynamic>{};
@@ -48,6 +53,8 @@ class AssetCategory {
       suggestedTypes: ((d['suggestedTypes'] ?? const []) as List)
           .map((e) => SuggestedType.fromMap(Map<String, dynamic>.from(e as Map)))
           .toList(),
+      scope: (d['scope'] ?? 'global') as String, // NEW (missing = global)
+      orgId: d['orgId'] as String?, // NEW
     );
   }
 }

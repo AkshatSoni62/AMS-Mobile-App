@@ -44,9 +44,13 @@ class _AttrDraft {
 
 /// Add a category, or edit one when [category] is given.
 class CategoryFormScreen extends ConsumerStatefulWidget {
-  const CategoryFormScreen({super.key, this.category});
+  const CategoryFormScreen({super.key, this.category, this.orgId});
 
   final AssetCategory? category;
+
+  /// NEW: null = global category (Super Admin).
+  /// Set = category of this organization (Org Admin).
+  final String? orgId;
 
   @override
   ConsumerState<CategoryFormScreen> createState() => _CategoryFormScreenState();
@@ -117,8 +121,15 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
       return;
     }
 
-    final others = ref.read(categoriesProvider).asData?.value ??
-        const <AssetCategory>[];
+    // NEW: compare with global categories and (for an Org Admin)
+    // with the organization's own categories too.
+    final globalList =
+        ref.read(categoriesProvider).asData?.value ?? <AssetCategory>[];
+    final orgList = widget.orgId == null
+        ? <AssetCategory>[]
+        : (ref.read(orgCategoriesProvider(widget.orgId!)).asData?.value ??
+            <AssetCategory>[]);
+    final others = [...globalList, ...orgList];
     final duplicate = others.any((c) =>
         c.id != widget.category?.id &&
         c.name.trim().toLowerCase() == name.toLowerCase());
@@ -165,6 +176,7 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
     setState(() => _error = null);
     final error = await ref.read(categoryActionsProvider.notifier).save(
           id: widget.category?.id,
+          orgId: widget.orgId, // NEW
           name: name,
           description: _description.text.trim(),
           attributes: attributes,

@@ -1,0 +1,541 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/constants.dart';
+import '../../../data/models/asset_category.dart';
+import '../../../data/models/asset_type.dart';
+import '../../../data/models/attribute_def.dart';
+import '../../../data/models/org_member.dart';
+import '../../../data/models/person_ref.dart';
+import '../../super_admin/viewmodels/category_viewmodel.dart';
+import '../viewmodels/asset_type_viewmodel.dart';
+import '../viewmodels/asset_viewmodel.dart';
+import '../viewmodels/member_viewmodel.dart';
+import 'type_name_dialog.dart';
+
+/// "Add asset" form. The same screen is used by Org Admin and Asset Manager.
+/// Steps on the screen:
+///   1. choose a category and a type
+///   2. name, location, "general asset" switch
+///   3. attribute fields (made automatically from the category + type)
+///   4. optionally assign to a person
+class AssetFormScreen extends ConsumerStatefulWidget {
+  const AssetFormScreen({super.key, required this.orgId});
+
+  final String orgId;
+
+  @override
+  ConsumerState<AssetFormScreen> createState() => _AssetFormScreenState();
+}
+
+class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _location = TextEditingController();
+
+  String? _categoryId; // chosen category
+  String? _typeId; // chosen type
+  bool _isGeneral = false; // true = cannot be assigned
+  String? _assigneeId; // chosen person (member id). null = do not assign
+  String? _error;
+
+  // The attribute fields for the chosen category + type.
+  List<AttributeDef> _attributes = [];
+  // One text box controller per attribute (for text and number fields).
+  final Map<String, TextEditingController> _controllers = {};
+  // The chosen option per dropdown attribute.
+  final Map<String, String?> _dropdownValues = {};
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _location.dispose();
+    _clearAttributeFields();
+    super.dispose();
+  }
+
+  // Throws away the old attribute fields.
+  void _clearAttributeFields() {
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
+    _controllers.clear();
+    _dropdownValues.clear();
+    _attributes = [];
+  }
+
+  // Makes new attribute fields from a list of attributes.
+  void _buildAttributeFields(List<AttributeDef> attributes) {
+    _clearAttributeFields();
+    _attributes = attributes;
+    for (final a in attributes) {
+      if (a.dataType == 'dropdown') {
+        _dropdownValues[a.id] = null;
+      } else {
+        _controllers[a.id] = TextEditingController();
+      }
+    }
+  }
+
+  // Called when the category dropdown changes.
+  void _onCategoryChanged(String? categoryId) {
+    setState(() {
+      _categoryId = categoryId;
+      _typeId = null; // the old type no longer fits
+      _buildAttributeFields([]);
+    });
+  }
+
+  // Called when the type dropdown changes.
+  // Attribute fields = the category's default attributes + the type's custom ones.
+  void _onTypeChanged(AssetType? type, AssetCategory? category) {
+    setState(() {
+      _typeId = type?.id;
+      if (type == null || category == null) {
+        _buildAttributeFields([]);
+        return;
+      }
+      final defaults = category.attributes.where((a) => a.isActive);
+      final customs = type.customAttributes.where((a) => a.isActive);
+      _buildAttributeFields([...defaults, ...customs]);
+    });
+  }
+
+  Future<void> _addType(
+    AssetCategory category,
+    List<AssetType> allTypes,
+  ) async {
+    final String? name = await showDialog<String>(
+      context: context,
+      builder: (_) => const TypeNameDialog(),
+    );
+    if (name == null || !mounted) return;
+
+    final cleanName = name.trim();
+    AssetType? existingType;
+    for (final type in allTypes) {
+      if (type.categoryId == category.id &&
+          type.name.toLowerCase() == cleanName.toLowerCase()) {
+        existingType = type;
+        break;
+      }
+    }
+
+    if (existingType != null) {
+      if (existingType.isActive) {
+        _onTypeChanged(existingType, category);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('That type already exists.')),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'That type is inactive. Reactivate it from the Categories tab.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    final result = await ref
+        .read(assetTypeActionsProvider.notifier)
+        .addType(
+          orgId: widget.orgId,
+          categoryId: category.id,
+          name: cleanName,
+          source: 'custom',
+        );
+    if (!mounted) return;
+
+    if (result.error != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(result.error!)));
+      return;
+    }
+
+    final typeId = result.typeId;
+    if (typeId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not add the type. Please try again.'),
+        ),
+      );
+      return;
+    }
+
+    _onTypeChanged(
+      AssetType(
+        id: typeId,
+        categoryId: category.id,
+        name: cleanName,
+        source: 'custom',
+        customAttributes: const [],
+        status: 'active',
+      ),
+      category,
+    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('"$cleanName" added.')));
+  }
+
+  Future<void> _save(List<OrgMember> assignableMembers) async {
+    FocusScope.of(context).unfocus();
+    if (!_formKey.currentState!.validate()) return; // shows the red messages
+
+    // Collect the attribute values: attribute id -> value.
+    final Map<String, dynamic> values = {};
+    for (final a in _attributes) {
+      if (a.dataType == 'dropdown') {
+        final chosen = _dropdownValues[a.id];
+        if (chosen != null) values[a.id] = chosen;
+      } else {
+        final text = _controllers[a.id]!.text.trim();
+        if (text.isEmpty) continue; // optional and left empty
+        values[a.id] = a.dataType == 'number' ? num.parse(text) : text;
+      }
+    }
+
+    // Who gets the asset? (nobody for a general asset)
+    PersonRef? assignee;
+    if (!_isGeneral && _assigneeId != null) {
+      for (final m in assignableMembers) {
+        if (m.id == _assigneeId) {
+          assignee = PersonRef(
+            uid: m.id,
+            name: m.name,
+            role: m.role,
+            code: m.employeeId,
+          );
+        }
+      }
+    }
+
+    final String? error = await ref
+        .read(assetActionsProvider.notifier)
+        .register(
+          orgId: widget.orgId,
+          name: _name.text.trim(),
+          categoryId: _categoryId!,
+          typeId: _typeId!,
+          values: values,
+          isGeneral: _isGeneral,
+          location: _location.text.trim(),
+          assignedTo: assignee,
+        );
+
+    if (!mounted) return;
+
+    if (error != null) {
+      setState(() => _error = error);
+      return;
+    }
+
+    Navigator.of(context).pop(); // back to the list
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Asset added')));
+  }
+
+  // One attribute field: a dropdown, a number box or a text box.
+  Widget _attributeField(AttributeDef a) {
+    final label = a.required ? '${a.label} *' : a.label;
+
+    if (a.dataType == 'dropdown') {
+      return DropdownButtonFormField<String>(
+        value: _dropdownValues[a.id],
+        isExpanded: true,
+        decoration: InputDecoration(labelText: label),
+        items: a.options
+            .map((o) => DropdownMenuItem<String>(value: o, child: Text(o)))
+            .toList(),
+        onChanged: (value) => setState(() => _dropdownValues[a.id] = value),
+        validator: (value) => (a.required && value == null) ? 'Required' : null,
+      );
+    }
+
+    return TextFormField(
+      controller: _controllers[a.id],
+      keyboardType: a.dataType == 'number'
+          ? TextInputType.number
+          : TextInputType.text,
+      decoration: InputDecoration(
+        labelText: label,
+        helperText: a.dataType == 'dateDuration'
+            ? 'e.g. 3 years, or a date'
+            : null,
+      ),
+      validator: (value) {
+        final text = (value ?? '').trim();
+        if (text.isEmpty) return a.required ? 'Required' : null;
+        if (a.dataType == 'number' && num.tryParse(text) == null) {
+          return 'Enter a number';
+        }
+        return null;
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final saving = ref.watch(assetActionsProvider);
+    final addingType = ref.watch(assetTypeActionsProvider);
+
+    // ---- Data for the dropdowns ----
+    // Categories: global ones + this organization's own (active only).
+    final globalCats =
+        ref.watch(categoriesProvider).asData?.value ?? <AssetCategory>[];
+    final orgCats =
+        ref.watch(orgCategoriesProvider(widget.orgId)).asData?.value ??
+        <AssetCategory>[];
+    final categories = [
+      ...globalCats,
+      ...orgCats,
+    ].where((c) => c.isActive).toList();
+
+    // Types of the chosen category (active only).
+    final typesAsync = ref.watch(orgAssetTypesProvider(widget.orgId));
+    final allTypes = typesAsync.asData?.value ?? <AssetType>[];
+    final typesHere = allTypes
+        .where((t) => t.categoryId == _categoryId && t.isActive)
+        .toList();
+
+    // People who can receive an asset: active employees and asset managers.
+    final allMembers =
+        ref.watch(orgMembersProvider(widget.orgId)).asData?.value ??
+        <OrgMember>[];
+    final assignable = allMembers
+        .where(
+          (m) =>
+              m.isActive &&
+              (m.role == Roles.employee || m.role == Roles.assetManager),
+        )
+        .toList();
+
+    // A dropdown must never hold a value that is not in its list.
+    final String? categoryValue = categories.any((c) => c.id == _categoryId)
+        ? _categoryId
+        : null;
+    AssetCategory? selectedCategory;
+    for (final category in categories) {
+      if (category.id == categoryValue) selectedCategory = category;
+    }
+    final String? typeValue = typesHere.any((t) => t.id == _typeId)
+        ? _typeId
+        : null;
+    final String? assigneeValue = assignable.any((m) => m.id == _assigneeId)
+        ? _assigneeId
+        : null;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Add asset')),
+      body: SafeArea(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              // ---------- 1. Category and type ----------
+              Text(
+                '1. Category and type',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: categoryValue,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Category *'),
+                items: categories
+                    .map(
+                      (c) => DropdownMenuItem<String>(
+                        value: c.id,
+                        child: Text(c.name),
+                      ),
+                    )
+                    .toList(),
+                onChanged: _onCategoryChanged,
+                validator: (value) =>
+                    value == null ? 'Choose a category' : null,
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                key: ValueKey('$categoryValue:$typeValue'),
+                value: typeValue,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Asset type *'),
+                items: typesHere
+                    .map(
+                      (t) => DropdownMenuItem<String>(
+                        value: t.id,
+                        child: Text(t.name),
+                      ),
+                    )
+                    .toList(),
+                onChanged: categoryValue == null
+                    ? null
+                    : (value) {
+                        // find the chosen type and category objects
+                        AssetType? chosenType;
+                        for (final t in typesHere) {
+                          if (t.id == value) chosenType = t;
+                        }
+                        AssetCategory? chosenCategory;
+                        for (final c in categories) {
+                          if (c.id == categoryValue) chosenCategory = c;
+                        }
+                        _onTypeChanged(chosenType, chosenCategory);
+                      },
+                validator: (value) => value == null ? 'Choose a type' : null,
+              ),
+              if (selectedCategory != null)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed:
+                        !typesAsync.hasValue ||
+                            typesAsync.hasError ||
+                            addingType
+                        ? null
+                        : () => _addType(selectedCategory!, allTypes),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add type'),
+                  ),
+                ),
+              if (categoryValue != null && typesAsync.hasError)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text('Could not load types.\n${typesAsync.error}'),
+                )
+              else if (categoryValue != null && !typesAsync.hasValue)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text('Loading types...'),
+                )
+              else if (categoryValue != null && typesHere.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text(
+                    'No types in this category yet. Tap "Add type" to create one.',
+                  ),
+                ),
+              const SizedBox(height: 24),
+
+              // ---------- 2. Details ----------
+              Text(
+                '2. Details',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _name,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Asset name *'),
+                validator: (value) => (value ?? '').trim().isEmpty
+                    ? 'Enter a name for this asset'
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _location,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Location (optional)',
+                  helperText: 'e.g. Pantry, Floor 2',
+                ),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('General asset'),
+                subtitle: const Text(
+                  'Cannot be assigned to a person (e.g. AC, fan, kitchen items)',
+                ),
+                value: _isGeneral,
+                onChanged: (value) => setState(() {
+                  _isGeneral = value;
+                  if (value) {
+                    _assigneeId = null; // general assets are never assigned
+                  }
+                }),
+              ),
+
+              // ---------- 3. Attribute fields ----------
+              if (_attributes.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text(
+                  '3. Attributes',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 12),
+                for (final a in _attributes)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _attributeField(a),
+                  ),
+              ],
+
+              // ---------- 4. Assign ----------
+              const SizedBox(height: 16),
+              Text(
+                '4. Assign (optional)',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String?>(
+                value: assigneeValue,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: 'Assign to',
+                  helperText: _isGeneral
+                      ? "General assets can't be assigned"
+                      : null,
+                ),
+                items: [
+                  const DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text("Don't assign now"),
+                  ),
+                  for (final m in assignable)
+                    DropdownMenuItem<String?>(
+                      value: m.id,
+                      child: Text(
+                        '${m.name} (${m.employeeId})'
+                        '${m.role == Roles.assetManager ? ' · Manager' : ''}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                // null disables the dropdown when the asset is a general asset
+                onChanged: _isGeneral
+                    ? null
+                    : (value) => setState(() => _assigneeId = value),
+              ),
+
+              if (_error != null) ...[
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.errorContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(_error!),
+                ),
+              ],
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: saving ? null : () => _save(assignable),
+                child: saving
+                    ? const SizedBox(
+                        height: 22,
+                        width: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Add asset'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

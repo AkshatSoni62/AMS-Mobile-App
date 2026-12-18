@@ -7,13 +7,21 @@ import '../viewmodels/category_viewmodel.dart';
 import 'category_form_screen.dart';
 import 'category_status_dialog.dart';
 
-/// Everything about ONE category, with Edit and Deactivate buttons.
-/// We only receive the category's id and look it up in the live list,
-/// so this screen refreshes by itself after you edit.
+/// Everything about ONE category.
+/// Used by the Super Admin (orgId = null, can edit) and by an Org Admin
+/// (orgId = their organization; can edit their own categories, but a global
+/// category is read-only because canEdit = false).
 class CategoryDetailsScreen extends ConsumerWidget {
-  const CategoryDetailsScreen({super.key, required this.categoryId});
+  const CategoryDetailsScreen({
+    super.key,
+    required this.categoryId,
+    this.orgId, // NEW
+    this.canEdit = true, // NEW
+  });
 
   final String categoryId;
+  final String? orgId; // set when an Org Admin opens this screen
+  final bool canEdit; // false = hide the Edit / Deactivate buttons
 
   // Go through the list and return the category with our id.
   AssetCategory? _findCategory(List<AssetCategory> categories) {
@@ -27,16 +35,23 @@ class CategoryDetailsScreen extends ConsumerWidget {
 
   void _openEditForm(BuildContext context, AssetCategory category) {
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => CategoryFormScreen(category: category)),
+      MaterialPageRoute(
+        builder: (_) => CategoryFormScreen(category: category, orgId: orgId),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Latest list of categories (empty while still loading).
-    final categories =
+    // Global categories, plus this organization's own (when orgId is set).
+    final globalList =
         ref.watch(categoriesProvider).asData?.value ?? <AssetCategory>[];
-    final category = _findCategory(categories);
+    final orgList = orgId == null
+        ? <AssetCategory>[]
+        : (ref.watch(orgCategoriesProvider(orgId!)).asData?.value ??
+            <AssetCategory>[]);
+
+    final category = _findCategory([...globalList, ...orgList]);
 
     // Not found yet: show a loading spinner.
     if (category == null) {
@@ -53,11 +68,12 @@ class CategoryDetailsScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(category.name),
         actions: [
-          IconButton(
-            tooltip: 'Edit',
-            icon: const Icon(Icons.edit_outlined),
-            onPressed: () => _openEditForm(context, category),
-          ),
+          if (canEdit)
+            IconButton(
+              tooltip: 'Edit',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => _openEditForm(context, category),
+            ),
         ],
       ),
       body: ListView(
@@ -70,7 +86,17 @@ class CategoryDetailsScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  StatusPill(active: category.isActive),
+                  Row(
+                    children: [
+                      StatusPill(active: category.isActive),
+                      const SizedBox(width: 8),
+                      Chip(
+                        label: Text(category.isGlobal
+                            ? 'Global category'
+                            : 'Our organization'),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 12),
                   Text(
                     (category.description == null ||
@@ -84,7 +110,7 @@ class CategoryDetailsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
 
-          // ---- Default attributes ----
+          // ---- Attributes ----
           Text('Default attributes',
               style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
@@ -121,24 +147,28 @@ class CategoryDetailsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 32),
 
-          // ---- Buttons ----
-          FilledButton.icon(
-            onPressed: () => _openEditForm(context, category),
-            icon: const Icon(Icons.edit_outlined),
-            label: const Text('Edit category'),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: isSaving
-                ? null
-                : () => confirmCategoryStatusChange(context, ref, category),
-            icon: Icon(category.isActive
-                ? Icons.block_outlined
-                : Icons.check_circle_outline),
-            label: Text(
-              category.isActive ? 'Deactivate category' : 'Reactivate category',
+          // ---- Buttons (hidden when canEdit is false) ----
+          if (canEdit) ...[
+            FilledButton.icon(
+              onPressed: () => _openEditForm(context, category),
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Edit category'),
             ),
-          ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: isSaving
+                  ? null
+                  : () => confirmCategoryStatusChange(context, ref, category),
+              icon: Icon(category.isActive
+                  ? Icons.block_outlined
+                  : Icons.check_circle_outline),
+              label: Text(
+                category.isActive
+                    ? 'Deactivate category'
+                    : 'Reactivate category',
+              ),
+            ),
+          ],
         ],
       ),
     );

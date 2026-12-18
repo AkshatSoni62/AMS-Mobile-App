@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import '../../../core/widgets/coming_soon.dart';
 import '../../../data/models/user_session.dart';
 import '../../profile/views/profile_screen.dart';
+import '../../org_admin/views/org_admin_categories_screen.dart';
+import 'org_assets_screen.dart';
+import 'org_users_screen.dart';
 
 /// Org Admin app frame: bottom navigation with five tabs.
 /// Only Profile is built so far; the others are "coming soon" placeholders.
@@ -28,12 +31,12 @@ class _OrgAdminShellState extends State<OrgAdminShell> {
       // IndexedStack keeps all tabs alive, and shows only the selected one.
       body: IndexedStack(
         index: _index,
-        children: const [
-          ComingSoon(label: 'Dashboard'),
-          ComingSoon(label: 'Users'),
-          ComingSoon(label: 'Assets'),
-          ComingSoon(label: 'Categories'),
-          ProfileScreen(),
+        children: [
+          const ComingSoon(label: 'Dashboard'),
+          OrgUsersScreen(session: widget.session),
+          const OrgAssetsScreen(),
+          const OrgCategoriesScreen(),
+          const ProfileScreen(),
         ],
       ),
 

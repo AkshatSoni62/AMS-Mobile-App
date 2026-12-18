@@ -10,17 +10,33 @@ import '../../../data/repositories/category_repository.dart';
 import '../../auth/viewmodels/auth_viewmodel.dart';
 
 final categoryRepositoryProvider =
-Provider<CategoryRepository>((ref) => CategoryRepository());
+    Provider<CategoryRepository>((ref) => CategoryRepository());
 
-/// Live list of categories.
+/// Live list of GLOBAL categories.
 final categoriesProvider = StreamProvider<List<AssetCategory>>((ref) {
   return ref.watch(categoryRepositoryProvider).watchCategories();
 });
 
+/// NEW: live list of ONE organization's own categories.
+/// ".family" means we pass in a value (the orgId) when we use it:
+///   ref.watch(orgCategoriesProvider('demo_org'))
+final orgCategoriesProvider =
+    StreamProvider.family<List<AssetCategory>, String>((ref, orgId) {
+  return ref.watch(categoryRepositoryProvider).watchOrgCategories(orgId);
+});
+
+/// Live list of organization categories from ALL organizations (Super Admin).
+final allOrgCategoriesProvider = StreamProvider<List<AssetCategory>>((ref) {
+  return ref.watch(categoryRepositoryProvider).watchAllOrgCategories();
+});
+
+
+
+
 /// Add / edit / activate / deactivate. State = "is saving".
 /// Every method returns an error message, or null on success.
 final categoryActionsProvider =
-NotifierProvider<CategoryActions, bool>(CategoryActions.new);
+    NotifierProvider<CategoryActions, bool>(CategoryActions.new);
 
 class CategoryActions extends Notifier<bool> {
   @override
@@ -28,6 +44,7 @@ class CategoryActions extends Notifier<bool> {
 
   CategoryRepository get _repo => ref.read(categoryRepositoryProvider);
 
+  // Who is doing this? (saved as "createdBy")
   PersonRef _me() {
     final s = ref.read(authViewModelProvider).session;
     if (s == null) throw StateError('Not signed in');
@@ -35,7 +52,8 @@ class CategoryActions extends Notifier<bool> {
   }
 
   Future<String?> save({
-    String? id, // null = create
+    String? id, // null = create a new category, set = edit this one
+    String? orgId, // NEW: null = global (Super Admin), set = organization category
     required String name,
     required String description,
     required List<AttributeDef> attributes,
@@ -44,6 +62,7 @@ class CategoryActions extends Notifier<bool> {
     return _run(() {
       if (id == null) {
         return _repo.create(
+          orgId: orgId,
           name: name,
           description: description,
           attributes: attributes,
