@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Small coloured label for an asset status.
 class AssetStatusPill extends StatelessWidget {

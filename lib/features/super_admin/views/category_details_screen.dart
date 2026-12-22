@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/status_pill.dart';
@@ -111,10 +111,10 @@ class CategoryDetailsScreen extends ConsumerWidget {
           const SizedBox(height: 16),
 
           // ---- Attributes ----
-          Text('Default attributes',
+          Text('Default details',
               style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
-          if (category.attributes.isEmpty) const Text('No attributes yet.'),
+          if (category.attributes.isEmpty) const Text('No details yet.'),
           for (final attribute in category.attributes)
             Card(
               child: ListTile(
@@ -131,20 +131,6 @@ class CategoryDetailsScreen extends ConsumerWidget {
             ),
           const SizedBox(height: 16),
 
-          // ---- Suggested asset types ----
-          Text('Suggested asset types',
-              style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          if (category.suggestedTypes.isEmpty)
-            const Text('No suggested types.'),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final type in category.suggestedTypes)
-                Chip(label: Text(type.name)),
-            ],
-          ),
           const SizedBox(height: 32),
 
           // ---- Buttons (hidden when canEdit is false) ----

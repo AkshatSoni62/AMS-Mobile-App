@@ -9,7 +9,7 @@ import '../models/person_ref.dart';
 /// They live INSIDE an organization: organizations/{orgId}/assetTypes
 class AssetTypeRepository {
   AssetTypeRepository({FirebaseFirestore? db})
-    : _db = db ?? FirebaseFirestore.instance;
+      : _db = db ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _db;
 
@@ -29,18 +29,21 @@ class AssetTypeRepository {
     });
   }
 
+  /// Makes a new, unused document id for an asset type (nothing is saved yet).
+  String newTypeId(String orgId) => _col(orgId).doc().id;
+
   /// Adds a new asset type (it starts with no custom attributes).
+  /// If [typeId] is null, Firestore makes the id itself.
   Future<void> createType({
     required String orgId,
+    String? typeId,
     required String categoryId,
     required String name,
-    required String source, // "suggested" or "custom"
     required PersonRef createdBy,
   }) {
-    return _col(orgId).doc().set({
+    return _col(orgId).doc(typeId).set({
       'categoryId': categoryId,
       'name': name,
-      'source': source,
       'customAttributes': <Map<String, dynamic>>[],
       'status': 'active',
       'createdBy': createdBy.toMap(),
@@ -51,10 +54,10 @@ class AssetTypeRepository {
 
   /// Saves the full list of custom attributes of a type.
   Future<void> saveAttributes(
-    String orgId,
-    String typeId,
-    List<AttributeDef> attributes,
-  ) {
+      String orgId,
+      String typeId,
+      List<AttributeDef> attributes,
+      ) {
     return _col(orgId).doc(typeId).update({
       'customAttributes': attributes.map((a) => a.toMap()).toList(),
       'updatedAt': FieldValue.serverTimestamp(),

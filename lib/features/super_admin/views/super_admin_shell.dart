@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../../core/widgets/coming_soon.dart';
 import '../../../data/models/user_session.dart';
+import '../../profile/views/profile_screen.dart';
 import 'categories_screen.dart';
 import 'organizations_screen.dart';
-import '../../profile/views/profile_screen.dart';
+import 'super_admin_dashboard.dart';
 
 /// Super Admin app frame: bottom navigation with four tabs.
 class SuperAdminShell extends StatefulWidget {
@@ -18,8 +18,20 @@ class SuperAdminShell extends StatefulWidget {
 
 class _SuperAdminShellState extends State<SuperAdminShell> {
   int _index = 0;
+  String _orgFilter = 'all';
 
   static const _titles = ['Dashboard', 'Organizations', 'Categories', 'Profile'];
+
+  void _openOrganizations(String filter) {
+    setState(() {
+      _orgFilter = filter;
+      _index = 1;
+    });
+  }
+
+  void _openCategories() {
+    setState(() => _index = 2);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,8 +40,11 @@ class _SuperAdminShellState extends State<SuperAdminShell> {
       body: IndexedStack(
         index: _index,
         children: [
-          const ComingSoon(label: 'Dashboard'),
-          const OrganizationsScreen(),
+          SuperAdminDashboardScreen(
+            onOpenOrganizations: _openOrganizations,
+            onOpenCategories: _openCategories,
+          ),
+          OrganizationsScreen(initialFilter: _orgFilter),
           const CategoriesScreen(),
           const ProfileScreen(),
         ],

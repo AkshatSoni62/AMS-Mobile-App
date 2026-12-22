@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/status_pill.dart';
@@ -9,7 +9,7 @@ import 'type_name_dialog.dart';
 import 'type_attributes_screen.dart';
 
 /// Opens when you tap a category.
-/// Shows: the category's default attributes, suggested types (tap to add),
+/// Shows: the category's default attributes
 /// and this organization's own asset types inside the category.
 class CategoryTypesScreen extends ConsumerWidget {
   const CategoryTypesScreen({
@@ -27,62 +27,61 @@ class CategoryTypesScreen extends ConsumerWidget {
 
   // Adds a type, unless a type with the same name already exists here.
   Future<void> _addType(
-    BuildContext context,
-    WidgetRef ref,
-    List<AssetType> typesHere,
-    String name,
-    String source, // "suggested" or "custom"
-  ) async {
+      BuildContext context,
+      WidgetRef ref,
+      List<AssetType> typesHere,
+      String name,
+      ) async {
     final cleanName = name.trim();
     if (cleanName.isEmpty) return;
 
     final alreadyExists = typesHere.any(
-      (t) => t.name.toLowerCase() == cleanName.toLowerCase(),
+          (t) => t.name.toLowerCase() == cleanName.toLowerCase(),
     );
     if (alreadyExists) {
       _showMessage(context, '"$cleanName" already exists in this category.');
       return;
     }
 
-    final result = await ref
+    // addType returns the error message, or null when it worked.
+    final String? error = await ref
         .read(assetTypeActionsProvider.notifier)
         .addType(
-          orgId: orgId,
-          categoryId: category.id,
-          name: cleanName,
-          source: source,
-        );
+      orgId: orgId,
+      categoryId: category.id,
+      name: cleanName,
+    );
 
     if (!context.mounted) return;
-    _showMessage(context, result.error ?? '"$cleanName" added.');
+    _showMessage(context, error ?? '"$cleanName" added.');
   }
 
   // Asks for a name in a popup, then adds a custom type.
   Future<void> _addCustomType(
-    BuildContext context,
-    WidgetRef ref,
-    List<AssetType> typesHere,
-  ) async {
+      BuildContext context,
+      WidgetRef ref,
+      List<AssetType> typesHere,
+      ) async {
     final String? name = await showDialog<String>(
       context: context,
       builder: (_) => const TypeNameDialog(),
     );
     if (name == null || !context.mounted) return;
-    await _addType(context, ref, typesHere, name, 'custom');
+    await _addType(context, ref, typesHere, name);
   }
 
   Future<void> _toggleStatus(
-    BuildContext context,
-    WidgetRef ref,
-    AssetType type,
-  ) async {
+      BuildContext context,
+      WidgetRef ref,
+      AssetType type,
+      ) async {
     final String? error = await ref
         .read(assetTypeActionsProvider.notifier)
         .setStatus(
-          orgId: orgId,
-          typeId: type.id,
-          status: type.isActive ? 'inactive' : 'active',
-        );
+      orgId: orgId,
+      typeId: type.id,
+      status: type.isActive ? 'inactive' : 'active',
+    );
     if (error != null && context.mounted) {
       _showMessage(context, error);
     }
@@ -114,10 +113,10 @@ class CategoryTypesScreen extends ConsumerWidget {
       appBar: AppBar(title: Text(category.name)),
       floatingActionButton: category.isActive
           ? FloatingActionButton.extended(
-              onPressed: () => _addCustomType(context, ref, typesHere),
-              icon: const Icon(Icons.add),
-              label: const Text('Add type'),
-            )
+        onPressed: () => _addCustomType(context, ref, typesHere),
+        icon: const Icon(Icons.add),
+        label: const Text('Add type'),
+      )
           : null,
       body: Builder(
         builder: (context) {
@@ -129,13 +128,6 @@ class CategoryTypesScreen extends ConsumerWidget {
           if (!typesAsync.hasValue) {
             return const Center(child: CircularProgressIndicator());
           }
-
-          // Suggested types that this organization has not added yet.
-          final notAddedYet = category.suggestedTypes.where((s) {
-            return !typesHere.any(
-              (t) => t.name.toLowerCase() == s.name.toLowerCase(),
-            );
-          }).toList();
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
@@ -162,40 +154,7 @@ class CategoryTypesScreen extends ConsumerWidget {
                 const Text('None'),
               const SizedBox(height: 24),
 
-              // ---------- 2. Suggested types ----------
-              if (category.suggestedTypes.isNotEmpty) ...[
-                Text(
-                  'Suggested types',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 4),
-                const Text('Tap one to add it to your organization.'),
-                const SizedBox(height: 8),
-                if (notAddedYet.isEmpty)
-                  const Text('All suggested types are added.'),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final s in notAddedYet)
-                      ActionChip(
-                        label: Text('+ ${s.name}'),
-                        onPressed: category.isActive
-                            ? () => _addType(
-                                context,
-                                ref,
-                                typesHere,
-                                s.name,
-                                'suggested',
-                              )
-                            : null,
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-              ],
-
-              // ---------- 3. Our asset types ----------
+              // ---------- 2. Our asset types ----------
               Text(
                 'Our asset types',
                 style: Theme.of(context).textTheme.titleMedium,
@@ -203,7 +162,7 @@ class CategoryTypesScreen extends ConsumerWidget {
               const SizedBox(height: 8),
               if (typesHere.isEmpty)
                 const Text(
-                  'None yet. Add one from the suggestions or tap "Add type".',
+                  'None yet. Tap "Add type" to create one.',
                 ),
               for (final type in typesHere)
                 Card(
@@ -216,7 +175,6 @@ class CategoryTypesScreen extends ConsumerWidget {
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                         subtitle: Text(
-                          '${type.isSuggested ? 'Suggested' : 'Custom'} · '
                           '${type.customAttributes.length} custom attributes',
                         ),
                         trailing: StatusPill(active: type.isActive),
@@ -228,7 +186,7 @@ class CategoryTypesScreen extends ConsumerWidget {
                           TextButton.icon(
                             onPressed: () => _openAttributes(context, type),
                             icon: const Icon(Icons.list_alt_outlined),
-                            label: const Text('Attributes'),
+                            label: const Text('Details'),
                           ),
                           TextButton.icon(
                             onPressed: () => _toggleStatus(context, ref, type),

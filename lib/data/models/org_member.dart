@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'person_ref.dart';
+
 /// One document of organizations/{orgId}/members/{uid}.
 class OrgMember {
   const OrgMember({
@@ -13,6 +15,8 @@ class OrgMember {
     required this.designation,
     required this.status,
     required this.hasLoggedIn,
+    this.createdBy,
+    this.createdAt,
   });
 
   final String id; // same as the login uid
@@ -27,6 +31,9 @@ class OrgMember {
 
   /// false until the person signs in to the app for the first time.
   final bool hasLoggedIn;
+
+  final PersonRef? createdBy; // who added this user
+  final DateTime? createdAt; // when the user was added
 
   bool get isActive => status == 'active';
 
@@ -44,6 +51,12 @@ class OrgMember {
       status: (d['status'] ?? 'active') as String,
       // Old members (made before this field existed) count as logged in.
       hasLoggedIn: (d['hasLoggedIn'] ?? true) as bool,
+      createdBy: d['createdBy'] is Map
+          ? PersonRef.fromMap(Map<String, dynamic>.from(d['createdBy'] as Map))
+          : null,
+      createdAt: d['createdAt'] is Timestamp
+          ? (d['createdAt'] as Timestamp).toDate()
+          : null,
     );
   }
 }

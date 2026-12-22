@@ -1,9 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants.dart';
+import '../../../data/models/invitation.dart';
 import '../../../data/models/profile_data.dart';
+import '../../../data/models/user_session.dart';
 import '../../auth/viewmodels/auth_viewmodel.dart';
+import '../../org_admin/viewmodels/member_viewmodel.dart';
 import '../viewmodels/profile_viewmodel.dart';
 import 'edit_profile_screen.dart';
 
@@ -62,21 +65,72 @@ class ProfileScreen extends ConsumerWidget {
               textAlign: TextAlign.center),
         ),
       ),
-      data: (profile) => _buildProfile(context, ref, session.role,
-          session.orgName, profile),
+      data: (profile) => _buildProfile(context, ref, session, profile),
+    );
+  }
+
+  Future<void> _switchOrg(
+    BuildContext context,
+    WidgetRef ref,
+    String orgId,
+  ) async {
+    final error =
+        await ref.read(authViewModelProvider.notifier).switchOrganization(orgId);
+    if (!context.mounted) return;
+    if (error != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error)));
+    }
+  }
+
+  Future<void> _acceptInvitation(
+    BuildContext context,
+    WidgetRef ref,
+    Invitation invite,
+  ) async {
+    final error =
+        await ref.read(memberActionsProvider.notifier).acceptInvitation(invite);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(error ?? 'Joined ${invite.orgName}.'),
+      ),
+    );
+    if (error == null) {
+      await ref.read(authViewModelProvider.notifier).refreshSession();
+    }
+  }
+
+  Future<void> _rejectInvitation(
+    BuildContext context,
+    WidgetRef ref,
+    Invitation invite,
+  ) async {
+    final error =
+        await ref.read(memberActionsProvider.notifier).rejectInvitation(invite);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(error ?? 'Invitation rejected.'),
+      ),
     );
   }
 
   Widget _buildProfile(
     BuildContext context,
     WidgetRef ref,
-    String role,
-    String? orgName,
+    UserSession session,
     ProfileData profile,
   ) {
+    final uid = session.uid;
+    final role = session.role;
+    final orgName = session.orgName;
     final scheme = Theme.of(context).colorScheme;
     final initial =
         profile.name.isEmpty ? '?' : profile.name.trim()[0].toUpperCase();
+    final invitesAsync = ref.watch(pendingInvitationsProvider(uid));
+    final accepting = ref.watch(memberActionsProvider);
+    final switching = ref.watch(authViewModelProvider).busy;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -119,6 +173,99 @@ class ProfileScreen extends ConsumerWidget {
               ],
             ),
           ),
+        ),
+        if (session.organizations.length > 1) ...[
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String>(
+            initialValue: session.orgId,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Switch organization',
+              prefixIcon: Icon(Icons.swap_horiz),
+            ),
+            items: [
+              for (final org in session.organizations)
+                DropdownMenuItem(value: org.id, child: Text(org.name)),
+            ],
+            onChanged: switching
+                ? null
+                : (orgId) {
+                    if (orgId != null) _switchOrg(context, ref, orgId);
+                  },
+          ),
+        ],
+        invitesAsync.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.only(top: 16),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (e, _) => Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Text(
+              'Could not load invitations: $e',
+              style: TextStyle(color: scheme.error),
+            ),
+          ),
+          data: (invites) {
+            if (invites.isEmpty) return const SizedBox.shrink();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 16),
+                Text('Pending invitations',
+                    style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 8),
+                for (final invite in invites)
+                  Card(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.mail_outline),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  invite.orgName.isEmpty
+                                      ? 'Organization invite'
+                                      : invite.orgName,
+                                  style:
+                                      Theme.of(context).textTheme.titleSmall,
+                                ),
+                                Text('Role: ${_roleLabel(invite.role)}'),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          OutlinedButton(
+                            onPressed: accepting
+                                ? null
+                                : () => _rejectInvitation(context, ref, invite),
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 40),
+                            ),
+                            child: const Text('Reject'),
+                          ),
+                          const SizedBox(width: 8),
+                          FilledButton(
+                            onPressed: accepting
+                                ? null
+                                : () => _acceptInvitation(context, ref, invite),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 40),
+                            ),
+                            child: const Text('Accept'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
         const SizedBox(height: 24),
 

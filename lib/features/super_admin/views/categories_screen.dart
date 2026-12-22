@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/status_pill.dart';
@@ -105,8 +105,7 @@ class CategoriesScreen extends ConsumerWidget {
                     title: Text(category.name,
                         style: const TextStyle(fontWeight: FontWeight.w600)),
                     subtitle: Text(
-                      '${category.attributes.length} attributes · '
-                          '${category.suggestedTypes.length} suggested types',
+                      '${category.attributes.length} details',
                     ),
                     trailing: StatusPill(active: category.isActive),
                     onTap: () => _openGlobalDetails(context, category),
@@ -161,7 +160,7 @@ class CategoriesScreen extends ConsumerWidget {
                 // shows which organization owns it
                 subtitle: Text(
                   '${orgNames[category.orgId] ?? category.orgId ?? 'Unknown organization'}'
-                      ' · ${category.attributes.length} attributes',
+                      ' · ${category.attributes.length} details',
                 ),
                 trailing: StatusPill(active: category.isActive),
                 onTap: () => _openOrgDetails(context, category),

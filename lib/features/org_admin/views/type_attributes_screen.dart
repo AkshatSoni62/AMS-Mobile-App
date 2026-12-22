@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/models/asset_category.dart';
@@ -8,7 +8,7 @@ import '../../../data/models/person_ref.dart';
 import '../../auth/viewmodels/auth_viewmodel.dart';
 import '../viewmodels/asset_type_viewmodel.dart';
 
-/// Attributes of ONE asset type:
+/// Details (fields) of ONE asset type:
 ///  - Default attributes (from the category): read only
 ///  - Custom attributes (this organization's own): add, activate / deactivate
 class TypeAttributesScreen extends ConsumerWidget {
@@ -43,7 +43,7 @@ class TypeAttributesScreen extends ConsumerWidget {
   ) async {
     final AttributeDef? newAttr = await showDialog<AttributeDef>(
       context: context,
-      builder: (_) => const _AttributeDialog(),
+      builder: (_) => const AttributeDialog(),
     );
     if (newAttr == null || !context.mounted) return;
 
@@ -132,13 +132,13 @@ class TypeAttributesScreen extends ConsumerWidget {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _addAttribute(context, ref, type),
         icon: const Icon(Icons.add),
-        label: const Text('Add attribute'),
+        label: const Text('Add more details'),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: [
           // ---------- Default attributes (read only) ----------
-          Text('Default attributes (from ${category.name})',
+          Text('Default details (from ${category.name})',
               style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           if (category.attributes.isEmpty) const Text('None'),
@@ -153,11 +153,11 @@ class TypeAttributesScreen extends ConsumerWidget {
           const SizedBox(height: 24),
 
           // ---------- Custom attributes ----------
-          Text('Custom attributes (our organization)',
+          Text('More details (our organization)',
               style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           if (type.customAttributes.isEmpty)
-            const Text('None yet. Tap "Add attribute", e.g. Refresh Rate.'),
+            const Text('None yet. Tap "Add more details", e.g. Refresh Rate.'),
           for (final a in type.customAttributes)
             Card(
               child: ListTile(
@@ -184,14 +184,14 @@ class TypeAttributesScreen extends ConsumerWidget {
 }
 
 /// Popup to create one custom attribute. Sends the new attribute back.
-class _AttributeDialog extends StatefulWidget {
-  const _AttributeDialog();
+class AttributeDialog extends StatefulWidget {
+  const AttributeDialog();
 
   @override
-  State<_AttributeDialog> createState() => _AttributeDialogState();
+  State<AttributeDialog> createState() => _AttributeDialogState();
 }
 
-class _AttributeDialogState extends State<_AttributeDialog> {
+class _AttributeDialogState extends State<AttributeDialog> {
   final _name = TextEditingController();
   final _options = TextEditingController();
   String _dataType = 'text';
@@ -240,7 +240,7 @@ class _AttributeDialogState extends State<_AttributeDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Add attribute'),
+      title: const Text('Add more details'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,

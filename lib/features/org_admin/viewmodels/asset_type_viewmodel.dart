@@ -10,15 +10,15 @@ import '../../../data/repositories/asset_type_repository.dart';
 import '../../auth/viewmodels/auth_viewmodel.dart';
 
 final assetTypeRepositoryProvider = Provider<AssetTypeRepository>(
-  (ref) => AssetTypeRepository(),
+      (ref) => AssetTypeRepository(),
 );
 
 /// Live list of all asset types of ONE organization.
 /// Use it like:  ref.watch(orgAssetTypesProvider(orgId))
 final orgAssetTypesProvider = StreamProvider.family<List<AssetType>, String>((
-  ref,
-  orgId,
-) {
+    ref,
+    orgId,
+    ) {
   return ref.watch(assetTypeRepositoryProvider).watchTypes(orgId);
 });
 
@@ -41,19 +41,22 @@ class AssetTypeActions extends Notifier<bool> {
     return PersonRef(uid: s.uid, name: s.name, role: s.role);
   }
 
+  // Gives a fresh type id, so a screen can know the id before saving.
+  String newTypeId(String orgId) => _repo.newTypeId(orgId);
+
   Future<String?> addType({
     required String orgId,
+    String? typeId, // optional: pass one from newTypeId()
     required String categoryId,
     required String name,
-    required String source,
   }) {
     return _run(() => _repo.createType(
-          orgId: orgId,
-          categoryId: categoryId,
-          name: name,
-          source: source,
-          createdBy: _me(),
-        ));
+      orgId: orgId,
+      typeId: typeId,
+      categoryId: categoryId,
+      name: name,
+      createdBy: _me(),
+    ));
   }
 
   Future<String?> saveAttributes({

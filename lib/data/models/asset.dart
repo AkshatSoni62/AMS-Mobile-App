@@ -14,8 +14,10 @@ class Asset {
     required this.status,
     required this.isGeneral,
     this.location,
+    this.imageUrl,
     this.assignedTo,
     this.createdBy,
+    this.createdAt,
   });
 
   final String id;
@@ -27,8 +29,10 @@ class Asset {
   final String status; // available | allocated | underMaintenance | retired
   final bool isGeneral; // true = cannot be assigned to a person
   final String? location;
+  final String? imageUrl;
   final PersonRef? assignedTo; // null when nobody holds it
   final PersonRef? createdBy; // "registered by"
+  final DateTime? createdAt; // "registered on"
 
   bool get isAssigned => assignedTo != null;
 
@@ -44,11 +48,15 @@ class Asset {
       status: (d['status'] ?? 'available') as String,
       isGeneral: d['isGeneral'] == true,
       location: d['location'] as String?,
+      imageUrl: d['imageUrl'] as String?,
       assignedTo: d['assignedTo'] is Map
           ? PersonRef.fromMap(Map<String, dynamic>.from(d['assignedTo'] as Map))
           : null,
       createdBy: d['createdBy'] is Map
           ? PersonRef.fromMap(Map<String, dynamic>.from(d['createdBy'] as Map))
+          : null,
+      createdAt: d['createdAt'] is Timestamp
+          ? (d['createdAt'] as Timestamp).toDate()
           : null,
     );
   }

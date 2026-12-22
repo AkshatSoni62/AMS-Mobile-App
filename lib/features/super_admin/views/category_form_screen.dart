@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/models/asset_category.dart';
@@ -59,9 +59,7 @@ class CategoryFormScreen extends ConsumerStatefulWidget {
 class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
   final _name = TextEditingController();
   final _description = TextEditingController();
-  final _typeInput = TextEditingController();
   final List<_AttrDraft> _attrs = [];
-  final List<SuggestedType> _types = [];
   String? _error;
 
   bool get _isEdit => widget.category != null;
@@ -74,7 +72,6 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
       _name.text = c.name;
       _description.text = c.description ?? '';
       _attrs.addAll(c.attributes.map(_AttrDraft.from));
-      _types.addAll(c.suggestedTypes);
     }
   }
 
@@ -82,32 +79,10 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
   void dispose() {
     _name.dispose();
     _description.dispose();
-    _typeInput.dispose();
     for (final d in _attrs) {
       d.dispose();
     }
     super.dispose();
-  }
-
-  String _slug(String s) => s
-      .toLowerCase()
-      .trim()
-      .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
-      .replaceAll(RegExp(r'^_+|_+$'), '');
-
-  void _addType() {
-    final name = _typeInput.text.trim();
-    if (name.isEmpty) return;
-    final id = _slug(name);
-    if (_types.any((t) => t.id == id)) {
-      setState(() => _error = 'That asset type is already added.');
-      return;
-    }
-    setState(() {
-      _types.add(SuggestedType(id: id, name: name));
-      _typeInput.clear();
-      _error = null;
-    });
   }
 
   void _addAttribute() {
@@ -145,11 +120,11 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
       final d = _attrs[i];
       final label = d.label.text.trim();
       if (label.isEmpty) {
-        setState(() => _error = 'Every attribute needs a name.');
+        setState(() => _error = 'Every detail needs a name.');
         return;
       }
       if (!seen.add(label.toLowerCase())) {
-        setState(() => _error = 'Duplicate attribute: $label');
+        setState(() => _error = 'Duplicate detail: $label');
         return;
       }
       final options = d.dataType == 'dropdown'
@@ -180,7 +155,6 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
           name: name,
           description: _description.text.trim(),
           attributes: attributes,
-          suggestedTypes: List.of(_types),
         );
 
     if (!mounted) return;
@@ -210,7 +184,7 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
                     child: TextField(
                       controller: d.label,
                       decoration:
-                          const InputDecoration(labelText: 'Attribute name'),
+                          const InputDecoration(labelText: 'Detail name'),
                     ),
                   ),
                   IconButton(
@@ -290,51 +264,18 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
             decoration: const InputDecoration(labelText: 'Description'),
           ),
           const SizedBox(height: 24),
-          Text('Default attributes',
+          Text('Default details',
               style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
-          if (_attrs.isEmpty) const Text('No attributes yet.'),
+          if (_attrs.isEmpty) const Text('No details yet.'),
           for (var i = 0; i < _attrs.length; i++) _attributeCard(i, _attrs[i]),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
               onPressed: _addAttribute,
               icon: const Icon(Icons.add),
-              label: const Text('Add attribute'),
+              label: const Text('Add detail'),
             ),
-          ),
-          const SizedBox(height: 16),
-          Text('Suggested asset types',
-              style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final t in _types)
-                InputChip(
-                  label: Text(t.name),
-                  onDeleted: () => setState(() => _types.remove(t)),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _typeInput,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(labelText: 'New asset type'),
-                  onSubmitted: (_) => _addType(),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filledTonal(
-                onPressed: _addType,
-                icon: const Icon(Icons.add),
-              ),
-            ],
           ),
           if (_error != null) ...[
             const SizedBox(height: 16),

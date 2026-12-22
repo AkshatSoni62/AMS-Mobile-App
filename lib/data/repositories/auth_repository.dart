@@ -33,7 +33,8 @@ class AuthRepository {
 
   /// Reads users/{uid}, then the membership, then the organization,
   /// and returns the session or throws an [AuthFailure].
-  Future<UserSession> loadSession(String uid) async {
+  /// Pass [preferredOrgId] to switch to another organization the user belongs to.
+  Future<UserSession> loadSession(String uid, {String? preferredOrgId}) async {
     final userSnap = await _db.collection(Collections.users).doc(uid).get();
     final user = userSnap.data();
     if (user == null) {
@@ -66,7 +67,9 @@ class AuthRepository {
     if (orgIds.isEmpty) {
       throw const AuthFailure('You are not a member of any organization yet.');
     }
-    final orgId = orgIds.first; // version 1: one organization per account
+    final orgId = (preferredOrgId != null && orgIds.contains(preferredOrgId))
+        ? preferredOrgId
+        : orgIds.first;
 
     final orgRef = _db.collection(Collections.organizations).doc(orgId);
 
@@ -104,13 +107,35 @@ class AuthRepository {
           'Your organization has been deactivated. Please contact the platform administrator.');
     }
 
+    final activeOrgName = (org['name'] ?? orgId) as String;
+    final List<OrgSummary> organizations = [];
+    if (orgIds.length == 1) {
+      organizations.add(OrgSummary(id: orgId, name: activeOrgName));
+    } else {
+      for (final id in orgIds) {
+        if (id == orgId) {
+          organizations.add(OrgSummary(id: id, name: activeOrgName));
+          continue;
+        }
+        try {
+          final snap =
+              await _db.collection(Collections.organizations).doc(id).get();
+          final orgName = (snap.data()?['name'] ?? id) as String;
+          organizations.add(OrgSummary(id: id, name: orgName));
+        } catch (_) {
+          // Skip orgs that cannot be read (e.g. deactivated).
+        }
+      }
+    }
+
     return UserSession(
       uid: uid,
       name: (member['name'] ?? name) as String,
       email: email,
       role: role,
       orgId: orgId,
-      orgName: org['name'] as String?,
+      orgName: activeOrgName,
+      organizations: organizations,
       phone: phone,
       createdAt: createdAt,
     );

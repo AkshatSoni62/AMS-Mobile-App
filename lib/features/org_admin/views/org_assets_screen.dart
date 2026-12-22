@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/asset_status_pill.dart';
@@ -7,12 +7,17 @@ import '../../../data/models/asset_type.dart';
 import '../../auth/viewmodels/auth_viewmodel.dart';
 import '../viewmodels/asset_type_viewmodel.dart';
 import '../viewmodels/asset_viewmodel.dart';
+import 'asset_details_screen.dart';
 import 'asset_form_screen.dart';
 
 /// "Assets" tab: list of all assets of the organization, with search and
 /// filters. Used by Org Admin and Asset Manager.
 class OrgAssetsScreen extends ConsumerStatefulWidget {
-  const OrgAssetsScreen({super.key});
+  const OrgAssetsScreen({super.key, this.initialFilter = 'all'});
+
+  /// Which filter button is selected when the screen opens
+  /// (the dashboard cards use this).
+  final String initialFilter;
 
   @override
   ConsumerState<OrgAssetsScreen> createState() => _OrgAssetsScreenState();
@@ -20,7 +25,7 @@ class OrgAssetsScreen extends ConsumerStatefulWidget {
 
 class _OrgAssetsScreenState extends ConsumerState<OrgAssetsScreen> {
   String _search = ''; // text typed in the search box
-  String _filter = 'all'; // all | available | allocated | underMaintenance | general
+  late String _filter = widget.initialFilter; // all | available | allocated | underMaintenance | general
 
   // The filter buttons: stored value -> text shown.
   static const _filters = {
@@ -161,6 +166,17 @@ class _OrgAssetsScreenState extends ConsumerState<OrgAssetsScreen> {
                         subtitle: Text('${asset.assetCode} · $typeName\n$line2'),
                         isThreeLine: true,
                         trailing: AssetStatusPill(status: asset.status),
+                        // Tap a card to see the details of that asset.
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => AssetDetailsScreen(
+                                orgId: orgId,
+                                assetId: asset.id,
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     );
                   },

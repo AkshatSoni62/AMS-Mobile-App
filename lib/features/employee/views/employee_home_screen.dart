@@ -1,8 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../../core/widgets/placeholder_home.dart';
 import '../../../data/models/user_session.dart';
+import 'employee_shell.dart';
 
+/// The role router opens this screen for an Employee.
+/// It simply shows the bottom-navigation frame.
 class EmployeeHomeScreen extends StatelessWidget {
   const EmployeeHomeScreen({super.key, required this.session});
 
@@ -10,6 +12,6 @@ class EmployeeHomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PlaceholderHome(title: 'My Assets', session: session);
+    return EmployeeShell(session: session);
   }
 }

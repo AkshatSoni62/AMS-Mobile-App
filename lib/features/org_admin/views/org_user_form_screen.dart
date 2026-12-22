@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants.dart';
@@ -7,9 +7,14 @@ import '../viewmodels/member_viewmodel.dart';
 /// Org Admin adds an Asset Manager or an Employee to the organization.
 /// The new user gets an email to set their own password.
 class OrgUserFormScreen extends ConsumerStatefulWidget {
-  const OrgUserFormScreen({super.key, this.initialRole = Roles.employee});
+  const OrgUserFormScreen({
+    super.key,
+    this.initialRole = Roles.employee,
+    this.employeesOnly = false, // true for the Asset Manager
+  });
 
   final String initialRole;
+  final bool employeesOnly;
 
   @override
   ConsumerState<OrgUserFormScreen> createState() => _OrgUserFormScreenState();
@@ -72,12 +77,13 @@ class _OrgUserFormScreenState extends ConsumerState<OrgUserFormScreen> {
       return;
     }
     navigator.pop();
-    messenger.showSnackBar(SnackBar(
-      content: Text(result.emailSent
-          ? 'User added. A set-password email was sent.'
-          : 'User added, but the email could not be sent. '
-              'Ask them to use "Forgot password".'),
-    ));
+    final message = result.invitedExisting
+        ? 'Existing user found. Invitation sent — they will join after accepting.'
+        : (result.emailSent
+            ? 'User added. A set-password email was sent.'
+            : 'User added, but the email could not be sent. '
+                'Ask them to use "Forgot password".');
+    messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -117,11 +123,12 @@ class _OrgUserFormScreenState extends ConsumerState<OrgUserFormScreen> {
             DropdownButtonFormField<String>(
               initialValue: _role,
               decoration: const InputDecoration(labelText: 'Role'),
-              items: const [
-                DropdownMenuItem(
+              items: [
+                const DropdownMenuItem(
                     value: Roles.employee, child: Text('Employee')),
-                DropdownMenuItem(
-                    value: Roles.assetManager, child: Text('Asset Manager')),
+                if (!widget.employeesOnly)
+                  const DropdownMenuItem(
+                      value: Roles.assetManager, child: Text('Asset Manager')),
               ],
               onChanged: (v) => setState(() => _role = v ?? _role),
             ),

@@ -1,28 +1,38 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'dart:typed_data';
 
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../../../core/cloudinary_service.dart';
 import '../../../core/constants.dart';
+import '../../../data/models/asset.dart';
 import '../../../data/models/asset_category.dart';
 import '../../../data/models/asset_type.dart';
 import '../../../data/models/attribute_def.dart';
 import '../../../data/models/org_member.dart';
 import '../../../data/models/person_ref.dart';
 import '../../super_admin/viewmodels/category_viewmodel.dart';
+import '../../auth/viewmodels/auth_viewmodel.dart';
 import '../viewmodels/asset_type_viewmodel.dart';
 import '../viewmodels/asset_viewmodel.dart';
 import '../viewmodels/member_viewmodel.dart';
+import 'type_attributes_screen.dart';
 import 'type_name_dialog.dart';
 
 /// "Add asset" form. The same screen is used by Org Admin and Asset Manager.
+/// When [asset] is given, the form is in EDIT mode (it shows that asset).
 /// Steps on the screen:
 ///   1. choose a category and a type
 ///   2. name, location, "general asset" switch
-///   3. attribute fields (made automatically from the category + type)
+///   3. more details (fields made from the category + type, and you can
+///      add a new one)
 ///   4. optionally assign to a person
 class AssetFormScreen extends ConsumerStatefulWidget {
-  const AssetFormScreen({super.key, required this.orgId});
+  const AssetFormScreen({super.key, required this.orgId, this.asset});
 
   final String orgId;
+  final Asset? asset; // null = add a new asset, set = edit this asset
 
   @override
   ConsumerState<AssetFormScreen> createState() => _AssetFormScreenState();
@@ -32,6 +42,13 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _location = TextEditingController();
+  final _imagePicker = ImagePicker();
+  final _cloudinary = CloudinaryService();
+
+  XFile? _pickedImage;
+  Uint8List? _pickedImageBytes;
+  String? _existingImageUrl;
+  bool _uploadingImage = false;
 
   String? _categoryId; // chosen category
   String? _typeId; // chosen type
@@ -39,12 +56,58 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
   String? _assigneeId; // chosen person (member id). null = do not assign
   String? _error;
 
+  bool get _isEdit => widget.asset != null;
+
+  // Values typed so far (attribute id -> text). When the type or category
+  // changes, a new field with the SAME attribute id gets its old value back.
+  final Map<String, String> _oldValues = {};
+  // Values of inactive attributes: not shown, but kept when saving.
+  Map<String, dynamic> _hiddenValues = {};
+
   // The attribute fields for the chosen category + type.
   List<AttributeDef> _attributes = [];
   // One text box controller per attribute (for text and number fields).
   final Map<String, TextEditingController> _controllers = {};
   // The chosen option per dropdown attribute.
   final Map<String, String?> _dropdownValues = {};
+
+  @override
+  void initState() {
+    super.initState();
+    final asset = widget.asset;
+    if (asset == null) return; // "Add asset": nothing to fill in
+
+    // Edit mode: fill the form with the saved asset.
+    _name.text = asset.name;
+    _location.text = asset.location ?? '';
+    _isGeneral = asset.isGeneral;
+    _categoryId = asset.categoryId;
+    _typeId = asset.typeId;
+    _existingImageUrl = asset.imageUrl;
+    for (final entry in asset.values.entries) {
+      _oldValues[entry.key] = entry.value.toString();
+    }
+
+    // Find the saved category and type, to make the attribute fields.
+    final globalCats =
+        ref.read(categoriesProvider).asData?.value ?? <AssetCategory>[];
+    final orgCats =
+        ref.read(orgCategoriesProvider(widget.orgId)).asData?.value ??
+        <AssetCategory>[];
+    AssetCategory? category;
+    for (final c in [...globalCats, ...orgCats]) {
+      if (c.id == asset.categoryId) category = c;
+    }
+    final types =
+        ref.read(orgAssetTypesProvider(widget.orgId)).asData?.value ??
+        <AssetType>[];
+    AssetType? type;
+    for (final t in types) {
+      if (t.id == asset.typeId) type = t;
+    }
+    _hiddenValues = _hiddenValuesFor(type, category);
+    _buildAttributeFields(_attributesFor(type, category));
+  }
 
   @override
   void dispose() {
@@ -65,16 +128,68 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
   }
 
   // Makes new attribute fields from a list of attributes.
+  // Fields whose attribute id was used before get their old value back.
   void _buildAttributeFields(List<AttributeDef> attributes) {
+    _rememberValues();
     _clearAttributeFields();
     _attributes = attributes;
     for (final a in attributes) {
+      final String? old = _oldValues[a.id];
       if (a.dataType == 'dropdown') {
-        _dropdownValues[a.id] = null;
+        // keep the old choice only if it is still one of the options
+        _dropdownValues[a.id] = a.options.contains(old) ? old : null;
       } else {
-        _controllers[a.id] = TextEditingController();
+        _controllers[a.id] = TextEditingController(text: old ?? '');
       }
     }
+  }
+
+  // Saves what is typed in the fields now, before they are thrown away.
+  void _rememberValues() {
+    for (final entry in _controllers.entries) {
+      final text = entry.value.text.trim();
+      if (text.isEmpty) {
+        _oldValues.remove(entry.key);
+      } else {
+        _oldValues[entry.key] = text;
+      }
+    }
+    for (final entry in _dropdownValues.entries) {
+      if (entry.value == null) {
+        _oldValues.remove(entry.key);
+      } else {
+        _oldValues[entry.key] = entry.value!;
+      }
+    }
+  }
+
+  // The ACTIVE attributes of a category + type (the fields we show).
+  List<AttributeDef> _attributesFor(AssetType? type, AssetCategory? category) {
+    final List<AttributeDef> list = [];
+    if (type == null || category == null) return list;
+    for (final a in category.attributes) {
+      if (a.isActive) list.add(a);
+    }
+    for (final a in type.customAttributes) {
+      if (a.isActive) list.add(a);
+    }
+    return list;
+  }
+
+  // Saved values of INACTIVE attributes (we do not show them, but keep them).
+  Map<String, dynamic> _hiddenValuesFor(
+    AssetType? type,
+    AssetCategory? category,
+  ) {
+    final Map<String, dynamic> hidden = {};
+    final asset = widget.asset;
+    if (asset == null || type == null || category == null) return hidden;
+    for (final a in [...category.attributes, ...type.customAttributes]) {
+      if (!a.isActive && asset.values.containsKey(a.id)) {
+        hidden[a.id] = asset.values[a.id];
+      }
+    }
+    return hidden;
   }
 
   // Called when the category dropdown changes.
@@ -82,6 +197,7 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
     setState(() {
       _categoryId = categoryId;
       _typeId = null; // the old type no longer fits
+      _hiddenValues = {};
       _buildAttributeFields([]);
     });
   }
@@ -91,20 +207,79 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
   void _onTypeChanged(AssetType? type, AssetCategory? category) {
     setState(() {
       _typeId = type?.id;
-      if (type == null || category == null) {
-        _buildAttributeFields([]);
-        return;
-      }
-      final defaults = category.attributes.where((a) => a.isActive);
-      final customs = type.customAttributes.where((a) => a.isActive);
-      _buildAttributeFields([...defaults, ...customs]);
+      _hiddenValues = _hiddenValuesFor(type, category);
+      _buildAttributeFields(_attributesFor(type, category));
     });
   }
 
+  // "Add more details": the field is missing, so we add it to this asset
+  // type (same popup and same saving as in the Categories tab).
+  // The new field shows up here at once and is also there for the next assets.
+  Future<void> _addDetail(AssetType type, AssetCategory category) async {
+    final AttributeDef? newAttr = await showDialog<AttributeDef>(
+      context: context,
+      builder: (_) => const AttributeDialog(),
+    );
+    if (newAttr == null || !mounted) return;
+
+    // The name must not repeat a default or custom detail.
+    final allLabels = [
+      ...category.attributes.map((a) => a.label.toLowerCase()),
+      ...type.customAttributes.map((a) => a.label.toLowerCase()),
+    ];
+    if (allLabels.contains(newAttr.label.toLowerCase())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('"${newAttr.label}" already exists.')),
+      );
+      return;
+    }
+
+    // Who added it? (shown as "Added by ...")
+    final session = ref.read(authViewModelProvider).session;
+    final attrWithCreator = AttributeDef(
+      id: newAttr.id,
+      label: newAttr.label,
+      dataType: newAttr.dataType,
+      required: newAttr.required,
+      options: newAttr.options,
+      status: 'active',
+      createdBy: session == null
+          ? null
+          : PersonRef(uid: session.uid, name: session.name, role: session.role),
+    );
+    final newList = [...type.customAttributes, attrWithCreator];
+
+    final String? error = await ref
+        .read(assetTypeActionsProvider.notifier)
+        .saveAttributes(orgId: widget.orgId, typeId: type.id, attributes: newList);
+    if (!mounted) return;
+
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+
+    // Show the new field now (what is typed in the other fields stays).
+    _onTypeChanged(
+      AssetType(
+        id: type.id,
+        categoryId: type.categoryId,
+        name: type.name,
+        customAttributes: newList,
+        status: type.status,
+        createdBy: type.createdBy,
+      ),
+      category,
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('"${newAttr.label}" added.')),
+    );
+  }
+
   Future<void> _addType(
-    AssetCategory category,
-    List<AssetType> allTypes,
-  ) async {
+      AssetCategory category,
+      List<AssetType> allTypes,
+      ) async {
     final String? name = await showDialog<String>(
       context: context,
       builder: (_) => const TypeNameDialog(),
@@ -139,29 +314,22 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
       return;
     }
 
-    final result = await ref
-        .read(assetTypeActionsProvider.notifier)
-        .addType(
-          orgId: widget.orgId,
-          categoryId: category.id,
-          name: cleanName,
-          source: 'custom',
-        );
+    // Make the id first, so we can select the new type right after saving.
+    final actions = ref.read(assetTypeActionsProvider.notifier);
+    final String typeId = actions.newTypeId(widget.orgId);
+
+    // addType returns the error message, or null when it worked.
+    final String? error = await actions.addType(
+      orgId: widget.orgId,
+      typeId: typeId,
+      categoryId: category.id,
+      name: cleanName,
+    );
     if (!mounted) return;
 
-    if (result.error != null) {
+    if (error != null) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(result.error!)));
-      return;
-    }
-
-    final typeId = result.typeId;
-    if (typeId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not add the type. Please try again.'),
-        ),
-      );
+          .showSnackBar(SnackBar(content: Text(error)));
       return;
     }
 
@@ -170,7 +338,6 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
         id: typeId,
         categoryId: category.id,
         name: cleanName,
-        source: 'custom',
         customAttributes: const [],
         status: 'active',
       ),
@@ -196,6 +363,7 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
         values[a.id] = a.dataType == 'number' ? num.parse(text) : text;
       }
     }
+    values.addAll(_hiddenValues); // values of inactive attributes stay
 
     // Who gets the asset? (nobody for a general asset)
     PersonRef? assignee;
@@ -212,18 +380,56 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
       }
     }
 
-    final String? error = await ref
-        .read(assetActionsProvider.notifier)
-        .register(
-          orgId: widget.orgId,
-          name: _name.text.trim(),
-          categoryId: _categoryId!,
-          typeId: _typeId!,
-          values: values,
-          isGeneral: _isGeneral,
-          location: _location.text.trim(),
-          assignedTo: assignee,
+    String? imageUrl = _existingImageUrl;
+    if (_pickedImage != null) {
+      setState(() {
+        _error = null;
+        _uploadingImage = true;
+      });
+      try {
+        imageUrl = await _cloudinary.uploadImage(
+          _pickedImage!,
+          folder: 'ams_assets/${widget.orgId}',
         );
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _uploadingImage = false;
+          _error = 'Could not upload image: $e';
+        });
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _uploadingImage = false);
+    }
+
+    final actions = ref.read(assetActionsProvider.notifier);
+    String? error; // the error message, or null when it worked
+    if (_isEdit) {
+      error = await actions.updateDetails(
+        orgId: widget.orgId,
+        assetId: widget.asset!.id,
+        name: _name.text.trim(),
+        categoryId: _categoryId!,
+        typeId: _typeId!,
+        values: values,
+        isGeneral: _isGeneral,
+        location: _location.text.trim(),
+        imageUrl: imageUrl,
+      );
+    } else {
+      error = await actions.register(
+        orgId: widget.orgId,
+        name: _name.text.trim(),
+        categoryId: _categoryId!,
+        typeId: _typeId!,
+        values: values,
+        isGeneral: _isGeneral,
+        location: _location.text.trim(),
+        imageUrl: imageUrl,
+        assignedTo: assignee,
+      );
+    }
 
     if (!mounted) return;
 
@@ -232,9 +438,88 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
       return;
     }
 
-    Navigator.of(context).pop(); // back to the list
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Asset added')));
+    Navigator.of(context).pop(); // back to the list / details
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(_isEdit ? 'Asset updated' : 'Asset added')),
+    );
+  }
+
+  Future<void> _pickImage(ImageSource source) async {
+    try {
+      final file = await _imagePicker.pickImage(
+        source: source,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
+      );
+      if (file == null || !mounted) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _pickedImage = file;
+        _pickedImageBytes = bytes;
+        _error = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not pick image.')),
+      );
+    }
+  }
+
+  Widget _imagePickerSection() {
+    final hasLocal = _pickedImageBytes != null;
+    final hasRemote =
+        !hasLocal && _existingImageUrl != null && _existingImageUrl!.isNotEmpty;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Asset photo (optional)',
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        const SizedBox(height: 8),
+        if (hasLocal || hasRemote) ...[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: AspectRatio(
+              aspectRatio: 16 / 9,
+              child: hasLocal
+                  ? Image.memory(_pickedImageBytes!, fit: BoxFit.cover)
+                  : Image.network(_existingImageUrl!, fit: BoxFit.cover),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: () => _pickImage(ImageSource.gallery),
+              icon: const Icon(Icons.photo_library_outlined),
+              label: Text(hasLocal || hasRemote ? 'Change photo' : 'Gallery'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => _pickImage(ImageSource.camera),
+              icon: const Icon(Icons.camera_alt_outlined),
+              label: const Text('Camera'),
+            ),
+            if (hasLocal)
+              TextButton.icon(
+                onPressed: () => setState(() {
+                  _pickedImage = null;
+                  _pickedImageBytes = null;
+                }),
+                icon: const Icon(Icons.close),
+                label: const Text('Remove'),
+              ),
+          ],
+        ),
+      ],
+    );
   }
 
   // One attribute field: a dropdown, a number box or a text box.
@@ -287,7 +572,7 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
         ref.watch(categoriesProvider).asData?.value ?? <AssetCategory>[];
     final orgCats =
         ref.watch(orgCategoriesProvider(widget.orgId)).asData?.value ??
-        <AssetCategory>[];
+            <AssetCategory>[];
     final categories = [
       ...globalCats,
       ...orgCats,
@@ -303,13 +588,13 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
     // People who can receive an asset: active employees and asset managers.
     final allMembers =
         ref.watch(orgMembersProvider(widget.orgId)).asData?.value ??
-        <OrgMember>[];
+            <OrgMember>[];
     final assignable = allMembers
         .where(
           (m) =>
-              m.isActive &&
-              (m.role == Roles.employee || m.role == Roles.assetManager),
-        )
+      m.isActive &&
+          (m.role == Roles.employee || m.role == Roles.assetManager),
+    )
         .toList();
 
     // A dropdown must never hold a value that is not in its list.
@@ -323,12 +608,16 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
     final String? typeValue = typesHere.any((t) => t.id == _typeId)
         ? _typeId
         : null;
+    AssetType? selectedType;
+    for (final t in typesHere) {
+      if (t.id == typeValue) selectedType = t;
+    }
     final String? assigneeValue = assignable.any((m) => m.id == _assigneeId)
         ? _assigneeId
         : null;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Add asset')),
+      appBar: AppBar(title: Text(_isEdit ? 'Edit asset' : 'Add asset')),
       body: SafeArea(
         child: Form(
           key: _formKey,
@@ -348,14 +637,14 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
                 items: categories
                     .map(
                       (c) => DropdownMenuItem<String>(
-                        value: c.id,
-                        child: Text(c.name),
-                      ),
-                    )
+                    value: c.id,
+                    child: Text(c.name),
+                  ),
+                )
                     .toList(),
                 onChanged: _onCategoryChanged,
                 validator: (value) =>
-                    value == null ? 'Choose a category' : null,
+                value == null ? 'Choose a category' : null,
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
@@ -366,25 +655,25 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
                 items: typesHere
                     .map(
                       (t) => DropdownMenuItem<String>(
-                        value: t.id,
-                        child: Text(t.name),
-                      ),
-                    )
+                    value: t.id,
+                    child: Text(t.name),
+                  ),
+                )
                     .toList(),
                 onChanged: categoryValue == null
                     ? null
                     : (value) {
-                        // find the chosen type and category objects
-                        AssetType? chosenType;
-                        for (final t in typesHere) {
-                          if (t.id == value) chosenType = t;
-                        }
-                        AssetCategory? chosenCategory;
-                        for (final c in categories) {
-                          if (c.id == categoryValue) chosenCategory = c;
-                        }
-                        _onTypeChanged(chosenType, chosenCategory);
-                      },
+                  // find the chosen type and category objects
+                  AssetType? chosenType;
+                  for (final t in typesHere) {
+                    if (t.id == value) chosenType = t;
+                  }
+                  AssetCategory? chosenCategory;
+                  for (final c in categories) {
+                    if (c.id == categoryValue) chosenCategory = c;
+                  }
+                  _onTypeChanged(chosenType, chosenCategory);
+                },
                 validator: (value) => value == null ? 'Choose a type' : null,
               ),
               if (selectedCategory != null)
@@ -392,9 +681,9 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
                   alignment: Alignment.centerRight,
                   child: TextButton.icon(
                     onPressed:
-                        !typesAsync.hasValue ||
-                            typesAsync.hasError ||
-                            addingType
+                    !typesAsync.hasValue ||
+                        typesAsync.hasError ||
+                        addingType
                         ? null
                         : () => _addType(selectedCategory!, allTypes),
                     icon: const Icon(Icons.add),
@@ -412,12 +701,12 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
                   child: Text('Loading types...'),
                 )
               else if (categoryValue != null && typesHere.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Text(
-                    'No types in this category yet. Tap "Add type" to create one.',
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Text(
+                      'No types in this category yet. Tap "Add type" to create one.',
+                    ),
                   ),
-                ),
               const SizedBox(height: 24),
 
               // ---------- 2. Details ----------
@@ -443,6 +732,9 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
                   helperText: 'e.g. Pantry, Floor 2',
                 ),
               ),
+              const SizedBox(height: 16),
+              _imagePickerSection(),
+              const SizedBox(height: 8),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('General asset'),
@@ -450,19 +742,33 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
                   'Cannot be assigned to a person (e.g. AC, fan, kitchen items)',
                 ),
                 value: _isGeneral,
-                onChanged: (value) => setState(() {
-                  _isGeneral = value;
-                  if (value) {
-                    _assigneeId = null; // general assets are never assigned
+                onChanged: (value) {
+                  // An assigned asset can't become a general asset.
+                  if (value && widget.asset?.assignedTo != null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'This asset is assigned. Return it first, '
+                          'then mark it as a general asset.',
+                        ),
+                      ),
+                    );
+                    return;
                   }
-                }),
+                  setState(() {
+                    _isGeneral = value;
+                    if (value) {
+                      _assigneeId = null; // general assets are never assigned
+                    }
+                  });
+                },
               ),
 
-              // ---------- 3. Attribute fields ----------
-              if (_attributes.isNotEmpty) ...[
+              // ---------- 3. More details (fields) ----------
+              if (selectedType != null && selectedCategory != null) ...[
                 const SizedBox(height: 16),
                 Text(
-                  '3. Attributes',
+                  '3. More details',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 12),
@@ -471,9 +777,18 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
                     padding: const EdgeInsets.only(bottom: 12),
                     child: _attributeField(a),
                   ),
+                // A needed field is missing? Add it here.
+                OutlinedButton.icon(
+                  onPressed: addingType
+                      ? null
+                      : () => _addDetail(selectedType!, selectedCategory!),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add more details'),
+                ),
               ],
 
-              // ---------- 4. Assign ----------
+              // ---------- 4. Assign (only when adding) ----------
+              if (!_isEdit) ...[
               const SizedBox(height: 16),
               Text(
                 '4. Assign (optional)',
@@ -499,7 +814,7 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
                       value: m.id,
                       child: Text(
                         '${m.name} (${m.employeeId})'
-                        '${m.role == Roles.assetManager ? ' · Manager' : ''}',
+                            '${m.role == Roles.assetManager ? ' · Manager' : ''}',
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -509,6 +824,7 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
                     ? null
                     : (value) => setState(() => _assigneeId = value),
               ),
+              ],
 
               if (_error != null) ...[
                 const SizedBox(height: 16),
@@ -523,14 +839,15 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
               ],
               const SizedBox(height: 24),
               FilledButton(
-                onPressed: saving ? null : () => _save(assignable),
-                child: saving
+                onPressed:
+                    (saving || _uploadingImage) ? null : () => _save(assignable),
+                child: (saving || _uploadingImage)
                     ? const SizedBox(
-                        height: 22,
-                        width: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Add asset'),
+                  height: 22,
+                  width: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+                    : Text(_isEdit ? 'Save changes' : 'Add asset'),
               ),
             ],
           ),

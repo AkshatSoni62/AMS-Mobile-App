@@ -57,7 +57,6 @@ class CategoryActions extends Notifier<bool> {
     required String name,
     required String description,
     required List<AttributeDef> attributes,
-    required List<SuggestedType> suggestedTypes,
   }) {
     return _run(() {
       if (id == null) {
@@ -66,7 +65,6 @@ class CategoryActions extends Notifier<bool> {
           name: name,
           description: description,
           attributes: attributes,
-          suggestedTypes: suggestedTypes,
           createdBy: _me(),
         );
       }
@@ -75,7 +73,6 @@ class CategoryActions extends Notifier<bool> {
         name: name,
         description: description,
         attributes: attributes,
-        suggestedTypes: suggestedTypes,
       );
     });
   }

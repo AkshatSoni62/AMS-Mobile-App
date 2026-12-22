@@ -137,10 +137,32 @@ class AuthViewModel extends Notifier<AuthState> {
     final current = state.session;
     if (current == null) return;
     try {
-      final fresh = await _repo.loadSession(current.uid);
+      final fresh =
+          await _repo.loadSession(current.uid, preferredOrgId: current.orgId);
       if (!_disposed) state = state.copyWith(session: fresh);
     } catch (_) {
       // Keep the old session if reloading fails.
+    }
+  }
+
+  /// Switches the active organization for a multi-org user.
+  /// Returns an error message, or null when it worked.
+  Future<String?> switchOrganization(String orgId) async {
+    final current = state.session;
+    if (current == null || current.orgId == orgId) return null;
+
+    state = state.copyWith(busy: true, clearError: true);
+    try {
+      final fresh =
+          await _repo.loadSession(current.uid, preferredOrgId: orgId);
+      if (!_disposed) state = state.copyWith(session: fresh);
+      return null;
+    } on AuthFailure catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not switch organization. Please try again.';
+    } finally {
+      if (!_disposed) state = state.copyWith(busy: false);
     }
   }
 

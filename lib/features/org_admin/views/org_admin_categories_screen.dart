@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/status_pill.dart';
@@ -99,8 +99,7 @@ class OrgCategoriesScreen extends ConsumerWidget {
                     title: Text(category.name,
                         style: const TextStyle(fontWeight: FontWeight.w600)),
                     subtitle: Text(
-                      '${category.attributes.length} attributes · '
-                      '${category.suggestedTypes.length} suggested types',
+                      '${category.attributes.length} details',
                     ),
                     trailing: StatusPill(active: category.isActive),
                     onTap: () =>
@@ -147,8 +146,7 @@ class OrgCategoriesScreen extends ConsumerWidget {
                 title: Text(category.name,
                     style: const TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: Text(
-                  '${category.attributes.length} attributes · '
-                  '${category.suggestedTypes.length} suggested types',
+                  '${category.attributes.length} details',
                 ),
                 trailing: const Chip(label: Text('Global')),
                 onTap: () =>

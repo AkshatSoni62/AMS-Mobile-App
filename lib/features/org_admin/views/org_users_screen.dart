@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants.dart';
@@ -6,12 +6,20 @@ import '../../../data/models/org_member.dart';
 import '../../../data/models/user_session.dart';
 import '../viewmodels/member_viewmodel.dart';
 import 'org_user_form_screen.dart';
+import 'user_details_screen.dart';
 
 /// Org Admin "Users" tab: Managers / Employees of the organization.
 class OrgUsersScreen extends ConsumerStatefulWidget {
-  const OrgUsersScreen({super.key, required this.session});
+  const OrgUsersScreen({
+    super.key,
+    required this.session,
+    this.employeesOnly = false, // true for the Asset Manager
+    this.initialRole, // which list opens first (the dashboard cards use this)
+  });
 
   final UserSession session;
+  final bool employeesOnly;
+  final String? initialRole; // Roles.assetManager | Roles.employee
 
   @override
   ConsumerState<OrgUsersScreen> createState() => _OrgUsersScreenState();
@@ -20,7 +28,9 @@ class OrgUsersScreen extends ConsumerStatefulWidget {
 class _OrgUsersScreenState extends ConsumerState<OrgUsersScreen> {
   final _searchCtrl = TextEditingController();
   String _query = '';
-  String _role = Roles.assetManager; // which tab is selected
+  late String _role = widget.employeesOnly
+      ? Roles.employee
+      : (widget.initialRole ?? Roles.assetManager); // which tab is selected
 
   @override
   void dispose() {
@@ -30,7 +40,10 @@ class _OrgUsersScreenState extends ConsumerState<OrgUsersScreen> {
 
   void _openAdd() {
     Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => OrgUserFormScreen(initialRole: _role),
+      builder: (_) => OrgUserFormScreen(
+        initialRole: _role,
+        employeesOnly: widget.employeesOnly,
+      ),
     ));
   }
 
@@ -46,7 +59,9 @@ class _OrgUsersScreenState extends ConsumerState<OrgUsersScreen> {
     return Scaffold(
       body: Column(
         children: [
-          Padding(
+          // The Managers / Employees switch is only for the Org Admin.
+          if (!widget.employeesOnly)
+            Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: SegmentedButton<String>(
               showSelectedIcon: false,
@@ -111,7 +126,7 @@ class _OrgUsersScreenState extends ConsumerState<OrgUsersScreen> {
                 return ListView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                   itemCount: list.length,
-                  itemBuilder: (_, i) => _UserCard(member: list[i]),
+                  itemBuilder: (_, i) => _UserCard(member: list[i], orgId: orgId),
                 );
               },
             ),
@@ -123,48 +138,19 @@ class _OrgUsersScreenState extends ConsumerState<OrgUsersScreen> {
 }
 
 class _UserCard extends StatelessWidget {
-  const _UserCard({required this.member});
+  const _UserCard({required this.member, required this.orgId});
 
   final OrgMember member;
+  final String orgId;
 
-  void _showDetails(BuildContext context) {
-     (
-      context: context,
-      showDragHandle: true,
-      builder: (_) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(member.name,
-                style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 12),
-            _row('User ID', member.employeeId),
-            _row('Email', member.email),
-            _row('Phone', member.phone),
-            _row('Department', member.department),
-            _row('Designation', member.designation),
-            _row('Status', _statusText(member)),
-          ],
-        ),
+  // Opens the details screen of this user.
+  void _openDetails(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => UserDetailsScreen(orgId: orgId, memberId: member.id),
       ),
     );
   }
-
-  Widget _row(String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-                width: 100,
-                child: Text(label,
-                    style: const TextStyle(color: Colors.black54))),
-            Expanded(child: Text(value.isEmpty ? '-' : value)),
-          ],
-        ),
-      );
 
   @override
   Widget build(BuildContext context) {
@@ -200,7 +186,7 @@ class _UserCard extends StatelessWidget {
             ],
             const SizedBox(height: 12),
             OutlinedButton(
-              onPressed: () => _showDetails(context),
+              onPressed: () => _openDetails(context),
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(44),
                 shape: RoundedRectangleBorder(
@@ -213,12 +199,6 @@ class _UserCard extends StatelessWidget {
       ),
     );
   }
-}
-
-String _statusText(OrgMember m) {
-  if (!m.isActive) return 'Inactive';
-  if (!m.hasLoggedIn) return 'Invited (not signed in yet)';
-  return 'Active';
 }
 
 /// Green "Active", amber "Invited" (never signed in), grey "Inactive".

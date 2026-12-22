@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/status_pill.dart';
@@ -11,7 +11,10 @@ enum _StatusFilter { all, active, inactive }
 
 /// List of organizations with search box and Active / Inactive filter.
 class OrganizationsScreen extends ConsumerStatefulWidget {
-  const OrganizationsScreen({super.key});
+  const OrganizationsScreen({super.key, this.initialFilter = 'all'});
+
+  /// Filter to select when opened from the dashboard: all | active | inactive.
+  final String initialFilter;
 
   @override
   ConsumerState<OrganizationsScreen> createState() =>
@@ -21,7 +24,21 @@ class OrganizationsScreen extends ConsumerStatefulWidget {
 class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
   final _searchCtrl = TextEditingController();
   String _query = '';
-  _StatusFilter _filter = _StatusFilter.all;
+  late _StatusFilter _filter = _parseFilter(widget.initialFilter);
+
+  _StatusFilter _parseFilter(String value) {
+    if (value == 'active') return _StatusFilter.active;
+    if (value == 'inactive') return _StatusFilter.inactive;
+    return _StatusFilter.all;
+  }
+
+  @override
+  void didUpdateWidget(covariant OrganizationsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialFilter != widget.initialFilter) {
+      _filter = _parseFilter(widget.initialFilter);
+    }
+  }
 
   @override
   void dispose() {

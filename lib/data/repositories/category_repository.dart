@@ -65,14 +65,12 @@ class CategoryRepository {
     required String name,
     required String description,
     required List<AttributeDef> attributes,
-    required List<SuggestedType> suggestedTypes,
     required PersonRef createdBy,
   }) {
     return _col.doc().set({
       'name': name,
       'description': description,
       'attributes': attributes.map((a) => a.toMap()).toList(),
-      'suggestedTypes': suggestedTypes.map((t) => t.toMap()).toList(),
       // scope is worked out from orgId: no orgId = global, else org
       'scope': orgId == null ? 'global' : 'org',
       'orgId': orgId,
@@ -87,13 +85,11 @@ class CategoryRepository {
     required String name,
     required String description,
     required List<AttributeDef> attributes,
-    required List<SuggestedType> suggestedTypes,
   }) {
     return _col.doc(id).update({
       'name': name,
       'description': description,
       'attributes': attributes.map((a) => a.toMap()).toList(),
-      'suggestedTypes': suggestedTypes.map((t) => t.toMap()).toList(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }
