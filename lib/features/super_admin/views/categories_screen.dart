@@ -36,12 +36,17 @@ class CategoriesScreen extends ConsumerWidget {
   }
 
   // Organization categories are view only: canEdit = false.
-  void _openOrgDetails(BuildContext context, AssetCategory category) {
+  void _openOrgDetails(
+    BuildContext context,
+    AssetCategory category,
+    String? orgName,
+  ) {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => CategoryDetailsScreen(
           categoryId: category.id,
           orgId: category.orgId,
+          orgName: orgName,
           canEdit: false,
         ),
       ),
@@ -163,7 +168,11 @@ class CategoriesScreen extends ConsumerWidget {
                       ' · ${category.attributes.length} details',
                 ),
                 trailing: StatusPill(active: category.isActive),
-                onTap: () => _openOrgDetails(context, category),
+                onTap: () => _openOrgDetails(
+                  context,
+                  category,
+                  orgNames[category.orgId],
+                ),
               ),
             ),
         ],

@@ -16,11 +16,13 @@ class CategoryDetailsScreen extends ConsumerWidget {
     super.key,
     required this.categoryId,
     this.orgId, // NEW
+    this.orgName,
     this.canEdit = true, // NEW
   });
 
   final String categoryId;
   final String? orgId; // set when an Org Admin opens this screen
+  final String? orgName; // optional org name for Super Admin label
   final bool canEdit; // false = hide the Edit / Deactivate buttons
 
   // Go through the list and return the category with our id.
@@ -93,7 +95,9 @@ class CategoryDetailsScreen extends ConsumerWidget {
                       Chip(
                         label: Text(category.isGlobal
                             ? 'Global category'
-                            : 'Our organization'),
+                            : (orgName != null
+                                ? "$orgName org's category"
+                                : 'Our organization')),
                       ),
                     ],
                   ),
