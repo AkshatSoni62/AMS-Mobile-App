@@ -131,7 +131,8 @@ class ProfileScreen extends ConsumerWidget {
     final invitesAsync = ref.watch(pendingInvitationsProvider(uid));
     final accepting = ref.watch(memberActionsProvider);
     final switching = ref.watch(authViewModelProvider).busy;
-
+    //final allInvites =
+       // ref.watch(orgInvitationsProvider(orgId)).asData?.value ?? [];
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [

@@ -7,10 +7,7 @@ import '../models/person_ref.dart';
 
 /// Firestore work for issues: organizations/{orgId}/issues
 class IssueRepository {
-  IssueRepository({FirebaseFirestore? db})
-      : _db = db ?? FirebaseFirestore.instance;
-
-  final FirebaseFirestore _db;
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
 
   /// Live list of all issues of one organization (newest first).
   Stream<List<Issue>> watchIssues(String orgId) {
@@ -59,6 +56,7 @@ class IssueRepository {
     required Asset asset,
     required String issueCategory, // hardware | software | physicalDamage | notWorking | other
     required String description,
+    String? imageUrl,
     required PersonRef by,
   }) {
     return _db
@@ -69,6 +67,7 @@ class IssueRepository {
       'issueCategory': issueCategory,
       'status': 'awaitingInspection',
       'description': description,
+      if (imageUrl != null && imageUrl.isNotEmpty) 'imageUrl': imageUrl,
       'assetId': asset.id,
       'assetName': asset.name,
       'assetCode': asset.assetCode,

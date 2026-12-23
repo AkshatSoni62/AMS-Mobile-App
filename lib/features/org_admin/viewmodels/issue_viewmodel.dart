@@ -33,6 +33,7 @@ class IssueActions extends Notifier<bool> {
     required Asset asset,
     required String issueCategory,
     required String description,
+    String? imageUrl,
   }) async {
     final s = ref.read(authViewModelProvider).session;
     if (s == null) return 'Please sign in again.';
@@ -47,6 +48,7 @@ class IssueActions extends Notifier<bool> {
             asset: asset,
             issueCategory: issueCategory,
             description: description,
+            imageUrl: imageUrl,
             by: me,
           )
           .timeout(const Duration(seconds: 10));

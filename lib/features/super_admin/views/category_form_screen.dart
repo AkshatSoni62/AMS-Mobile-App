@@ -209,7 +209,7 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: d.dataType,
+                initialValue: d.dataType,
                 decoration: const InputDecoration(labelText: 'Field type'),
                 items: AttributeDef.dataTypes.entries
                     .map((e) =>

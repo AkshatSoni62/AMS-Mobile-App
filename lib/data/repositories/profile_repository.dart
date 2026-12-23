@@ -5,10 +5,7 @@ import '../models/profile_data.dart';
 
 /// Reads and saves the logged-in user's own details. Works for every role.
 class ProfileRepository {
-  ProfileRepository({FirebaseFirestore? db})
-      : _db = db ?? FirebaseFirestore.instance;
-
-  final FirebaseFirestore _db;
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
 
   /// Live profile data.
   /// - name, email, phone come from users/{uid}

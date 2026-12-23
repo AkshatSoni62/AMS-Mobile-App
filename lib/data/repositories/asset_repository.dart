@@ -25,10 +25,7 @@ class AssetPage {
 /// All Firestore work for assets.
 /// They live INSIDE an organization: organizations/{orgId}/assets
 class AssetRepository {
-  AssetRepository({FirebaseFirestore? db})
-      : _db = db ?? FirebaseFirestore.instance;
-
-  final FirebaseFirestore _db;
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
 
   DocumentReference<Map<String, dynamic>> _org(String orgId) =>
       _db.collection(Collections.organizations).doc(orgId);
@@ -225,7 +222,7 @@ class AssetRepository {
       'location': location,
       'values': values,
       'isGeneral': isGeneral,
-      if (imageUrl != null) 'imageUrl': imageUrl,
+      'imageUrl': ?imageUrl,
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }

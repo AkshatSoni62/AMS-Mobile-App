@@ -212,6 +212,16 @@ class _ReportIssueTabState extends ConsumerState<ReportIssueTab> {
             ),
             const SizedBox(height: 8),
             Text(i.description),
+            if (i.imageUrl != null && i.imageUrl!.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: Image.network(i.imageUrl!, fit: BoxFit.cover),
+                ),
+              ),
+            ],
             const SizedBox(height: 8),
             Text(
               'Reported ${dateText(i.createdAt)}'

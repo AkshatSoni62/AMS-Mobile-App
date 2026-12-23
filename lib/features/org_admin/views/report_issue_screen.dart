@@ -1,6 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
+import '../../../core/cloudinary_service.dart';
 import '../../../data/models/asset.dart';
 import '../../../data/models/issue.dart';
 import '../../employee/viewmodels/my_asset_viewmodel.dart';
@@ -20,8 +24,13 @@ class ReportIssueScreen extends ConsumerStatefulWidget {
 
 class _ReportIssueScreenState extends ConsumerState<ReportIssueScreen> {
   final _description = TextEditingController();
+  final _imagePicker = ImagePicker();
+  final _cloudinary = CloudinaryService();
   String? _assetId; // chosen asset
   String _category = 'hardware'; // chosen problem type
+  XFile? _pickedImage;
+  Uint8List? _pickedImageBytes;
+  bool _uploadingImage = false;
   String? _error;
 
   static const _categories = {
@@ -38,6 +47,30 @@ class _ReportIssueScreenState extends ConsumerState<ReportIssueScreen> {
     super.dispose();
   }
 
+  Future<void> _pickImage(ImageSource source) async {
+    try {
+      final file = await _imagePicker.pickImage(
+        source: source,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
+      );
+      if (file == null || !mounted) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _pickedImage = file;
+        _pickedImageBytes = bytes;
+        _error = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not pick image.')),
+      );
+    }
+  }
+
   Future<void> _send(List<Asset> myAssets) async {
     Asset? asset;
     for (final a in myAssets) {
@@ -52,6 +85,29 @@ class _ReportIssueScreenState extends ConsumerState<ReportIssueScreen> {
       return;
     }
 
+    String? imageUrl;
+    if (_pickedImage != null) {
+      setState(() {
+        _error = null;
+        _uploadingImage = true;
+      });
+      try {
+        imageUrl = await _cloudinary.uploadImage(
+          _pickedImage!,
+          folder: 'ams_issues/${widget.orgId}',
+        );
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _uploadingImage = false;
+          _error = 'Could not upload image: $e';
+        });
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _uploadingImage = false);
+    }
+
     final String? error = await ref
         .read(issueActionsProvider.notifier)
         .report(
@@ -59,6 +115,7 @@ class _ReportIssueScreenState extends ConsumerState<ReportIssueScreen> {
           asset: asset,
           issueCategory: _category,
           description: _description.text.trim(),
+          imageUrl: imageUrl,
         );
     if (!mounted) return;
 
@@ -140,14 +197,55 @@ class _ReportIssueScreenState extends ConsumerState<ReportIssueScreen> {
                     border: OutlineInputBorder(),
                   ),
                 ),
+                const SizedBox(height: 16),
+                if (_pickedImageBytes != null) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: AspectRatio(
+                      aspectRatio: 16 / 9,
+                      child: Image.memory(_pickedImageBytes!, fit: BoxFit.cover),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () => _pickImage(ImageSource.gallery),
+                      icon: const Icon(Icons.photo_library_outlined),
+                      label: Text(_pickedImageBytes != null ? 'Change photo' : 'Gallery'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => _pickImage(ImageSource.camera),
+                      icon: const Icon(Icons.camera_alt_outlined),
+                      label: const Text('Camera'),
+                    ),
+                    if (_pickedImageBytes != null)
+                      TextButton.icon(
+                        onPressed: () => setState(() {
+                          _pickedImage = null;
+                          _pickedImageBytes = null;
+                        }),
+                        icon: const Icon(Icons.close),
+                        label: const Text('Remove'),
+                      ),
+                  ],
+                ),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(_error!, style: const TextStyle(color: Colors.red)),
                 ],
                 const SizedBox(height: 24),
                 FilledButton(
-                  onPressed: saving ? null : () => _send(myAssets),
-                  child: Text(saving ? 'Sending...' : 'Submit Issue'),
+                  onPressed:
+                      (saving || _uploadingImage) ? null : () => _send(myAssets),
+                  child: Text(
+                    _uploadingImage
+                        ? 'Uploading image...'
+                        : (saving ? 'Sending...' : 'Submit Issue'),
+                  ),
                 ),
               ],
             ),

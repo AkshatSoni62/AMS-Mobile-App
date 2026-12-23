@@ -12,12 +12,8 @@ import '../models/person_ref.dart';
 /// Screens never call Firebase directly; they call this class
 /// (through the ViewModel).
 class OrganizationRepository {
-  OrganizationRepository({FirebaseFirestore? db, FirebaseAuth? auth})
-      : _db = db ?? FirebaseFirestore.instance,
-        _auth = auth ?? FirebaseAuth.instance;
-
-  final FirebaseFirestore _db;
-  final FirebaseAuth _auth;
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
+  final FirebaseAuth _auth = FirebaseAuth.instance;
 
   // Shortcut to the "organizations" collection.
   CollectionReference<Map<String, dynamic>> get _col =>

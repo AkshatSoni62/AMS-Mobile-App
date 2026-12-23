@@ -1,18 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 
 import '../../core/auth_failure.dart';
 import '../../core/constants.dart';
 import '../models/user_session.dart';
 
 class AuthRepository {
-  AuthRepository({FirebaseAuth? auth, FirebaseFirestore? db})
-      : _auth = auth ?? FirebaseAuth.instance,
-        _db = db ?? FirebaseFirestore.instance;
-
-  final FirebaseAuth _auth;
-  final FirebaseFirestore _db;
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
 
   Stream<User?> authStateChanges() => _auth.authStateChanges();
 

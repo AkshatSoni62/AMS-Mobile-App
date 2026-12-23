@@ -8,10 +8,7 @@ import '../models/person_ref.dart';
 /// All Firestore work for asset types.
 /// They live INSIDE an organization: organizations/{orgId}/assetTypes
 class AssetTypeRepository {
-  AssetTypeRepository({FirebaseFirestore? db})
-      : _db = db ?? FirebaseFirestore.instance;
-
-  final FirebaseFirestore _db;
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
 
   // Shortcut to this organization's assetTypes collection.
   CollectionReference<Map<String, dynamic>> _col(String orgId) => _db

@@ -185,7 +185,7 @@ class TypeAttributesScreen extends ConsumerWidget {
 
 /// Popup to create one custom attribute. Sends the new attribute back.
 class AttributeDialog extends StatefulWidget {
-  const AttributeDialog();
+  const AttributeDialog({super.key});
 
   @override
   State<AttributeDialog> createState() => _AttributeDialogState();
@@ -253,7 +253,7 @@ class _AttributeDialogState extends State<AttributeDialog> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
-              value: _dataType,
+              initialValue: _dataType,
               decoration: const InputDecoration(labelText: 'Field type'),
               items: AttributeDef.dataTypes.entries
                   .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value)))

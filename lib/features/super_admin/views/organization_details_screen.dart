@@ -51,7 +51,7 @@ class OrganizationDetailsScreen extends ConsumerWidget {
     final adminsAsync = ref.watch(organizationAdminsProvider(org.id));
     final adminText = adminsAsync.when(
       loading: () => 'Loading...',
-      error: (_, __) => 'Could not load',
+      error: (_, _) => 'Could not load',
       data: (names) => names.isEmpty ? '-' : names.join(', '),
     );
 
@@ -66,8 +66,10 @@ class OrganizationDetailsScreen extends ConsumerWidget {
 
     int employees = 0;
     int managers = 0;
+    int orgAdmin = 0;
     for (final m in members) {
       if (m.role == Roles.employee) employees++;
+      if(m.role == Roles.orgAdmin) orgAdmin++;
       if (m.role == Roles.assetManager) managers++;
     }
     int available = 0;
@@ -143,6 +145,20 @@ class OrganizationDetailsScreen extends ConsumerWidget {
           Card(
             child: Column(
               children: [
+                ListTile(
+                  leading: const Icon(Icons.person_outlined),
+                  title: const Text('Org Admin'),
+                  trailing: Text('$orgAdmin'),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => OrganizationPeopleScreen(
+                        orgId: org.id,
+                        role: Roles.orgAdmin,
+                        title: 'Org Admin',
+                      ),
+                    ),
+                  ),
+                ),
                 ListTile(
                   leading: const Icon(Icons.people_outline),
                   title: const Text('Employees'),

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/foundation.dart';
 import '../../../data/models/invitation.dart';
@@ -23,6 +22,11 @@ final orgMembersProvider =
 final pendingInvitationsProvider =
     StreamProvider.family<List<Invitation>, String>((ref, uid) {
   return ref.watch(memberRepositoryProvider).watchPendingInvitations(uid);
+});
+
+final orgInvitationsProvider =
+StreamProvider.family<List<Invitation>, String>((ref, orgId) {
+  return ref.watch(memberRepositoryProvider).watchOrgInvitations(orgId);
 });
 
 /// Result of "Add user".

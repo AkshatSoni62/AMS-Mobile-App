@@ -37,12 +37,8 @@ class CreateMemberResponse {
 /// All Firestore work for the members of ONE organization
 /// (used by the Org Admin "Users" tab).
 class MemberRepository {
-  MemberRepository({FirebaseFirestore? db, FirebaseAuth? auth})
-      : _db = db ?? FirebaseFirestore.instance,
-        _auth = auth ?? FirebaseAuth.instance;
-
-  final FirebaseFirestore _db;
-  final FirebaseAuth _auth;
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
+  final FirebaseAuth _auth = FirebaseAuth.instance;
 
   DocumentReference<Map<String, dynamic>> _org(String orgId) =>
       _db.collection(Collections.organizations).doc(orgId);
@@ -71,6 +67,17 @@ class MemberRepository {
         .map(Invitation.fromDoc)
         .where((invite) => invite.isPending)
         .toList());
+  }
+
+
+  /// Pending invitations sent by ONE organization.
+  Stream<List<Invitation>> watchOrgInvitations(String orgId) {
+    return _db
+        .collection(Collections.invitations)
+        .where('orgId', isEqualTo: orgId)
+        .where('status', isEqualTo: 'pending')
+        .snapshots()
+        .map((snap) => snap.docs.map(Invitation.fromDoc).toList());
   }
 
   /// Adds a user to the organization.
@@ -263,11 +270,14 @@ class MemberRepository {
 
   /// Rejects a pending invitation so it disappears from the user's list.
   Future<void> rejectInvitation(Invitation invite) {
-    return _db.collection(Collections.invitations).doc(invite.id).update({
-      'status': 'rejected',
-      'rejectedAt': FieldValue.serverTimestamp(),
-    });
+    return _db.collection(Collections.invitations).doc(invite.id).delete();
+   // return _db.collection(Collections.invitations).doc(invite.id).update({
+   //   'status': 'rejected',
+   //   'rejectedAt': FieldValue.serverTimestamp(),
+   // });
   }
+
+
 
   /// Deactivates or reactivates a member (status = "inactive" / "active").
   /// An inactive member can't sign in. Nothing is deleted.

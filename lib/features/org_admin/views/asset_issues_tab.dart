@@ -178,6 +178,16 @@ class _AssetIssuesTabState extends ConsumerState<AssetIssuesTab> {
             _info('Managed by', i.handledBy?.name ?? 'Not assigned'),
             _info('Submitted at', dateText(i.createdAt)),
             if (i.description.isNotEmpty) _info('Problem', i.description),
+            if (i.imageUrl != null && i.imageUrl!.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: Image.network(i.imageUrl!, fit: BoxFit.cover),
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             const Text('ISSUE TRACKING'),
             const SizedBox(height: 8),

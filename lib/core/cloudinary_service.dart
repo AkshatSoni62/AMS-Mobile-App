@@ -7,7 +7,7 @@ import 'constants.dart';
 
 /// Uploads images to Cloudinary using an unsigned upload preset.
 class CloudinaryService {
-  CloudinaryService({http.Client? client}) : _client = client ?? http.Client();
+  CloudinaryService() : _client =  http.Client();
 
   final http.Client _client;
 

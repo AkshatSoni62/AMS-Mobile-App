@@ -61,6 +61,16 @@ class AvailableAssetDetailsScreen extends ConsumerWidget {
               AssetStatusPill(status: asset.status),
             ],
           ),
+          if (asset.imageUrl != null && asset.imageUrl!.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Image.network(asset.imageUrl!, fit: BoxFit.cover),
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           InfoCard(
             title: 'Asset Information',

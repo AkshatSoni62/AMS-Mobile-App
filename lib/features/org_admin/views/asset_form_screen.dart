@@ -528,7 +528,7 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
 
     if (a.dataType == 'dropdown') {
       return DropdownButtonFormField<String>(
-        value: _dropdownValues[a.id],
+        initialValue: _dropdownValues[a.id],
         isExpanded: true,
         decoration: InputDecoration(labelText: label),
         items: a.options
@@ -631,7 +631,7 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: categoryValue,
+                initialValue: categoryValue,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Category *'),
                 items: categories
@@ -649,7 +649,7 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 key: ValueKey('$categoryValue:$typeValue'),
-                value: typeValue,
+                initialValue: typeValue,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Asset type *'),
                 items: typesHere
@@ -796,7 +796,7 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String?>(
-                value: assigneeValue,
+                initialValue: assigneeValue,
                 isExpanded: true,
                 decoration: InputDecoration(
                   labelText: 'Assign to',

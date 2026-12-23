@@ -1,6 +1,7 @@
+import 'package:ams_app/features/org_admin/views/user_details_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
+import '../../org_admin/views/user_details_screen.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../../data/models/org_member.dart';
 import '../../org_admin/viewmodels/member_viewmodel.dart';
@@ -39,14 +40,14 @@ class OrganizationPeopleScreen extends ConsumerWidget {
           : ListView.builder(
               padding: const EdgeInsets.all(16),
               itemCount: people.length,
-              itemBuilder: (context, index) => _card(people[index]),
+              itemBuilder: (context, index) => _card(context, people[index]),
             );
     }
 
     return Scaffold(appBar: AppBar(title: Text(title)), body: body);
   }
 
-  Widget _card(OrgMember m) {
+  Widget _card(BuildContext context, OrgMember m) {
     final String second = [
       m.employeeId,
       m.designation,
@@ -62,6 +63,12 @@ class OrganizationPeopleScreen extends ConsumerWidget {
         subtitle: Text('$second\n${m.email}'),
         isThreeLine: true,
         trailing: StatusPill(active: m.isActive),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => UserDetailsScreen(orgId: orgId, memberId: m.id,),
+          ),
+        ),
+
       ),
     );
   }

@@ -104,6 +104,16 @@ class AssetDetailsScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         children: [
           _header(context, asset),
+          if (asset.imageUrl != null && asset.imageUrl!.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Image.network(asset.imageUrl!, fit: BoxFit.cover),
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           _infoCard(context, asset, category, type, currentRow),
           const SizedBox(height: 16),

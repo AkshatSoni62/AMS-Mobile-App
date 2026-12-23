@@ -9,10 +9,7 @@ import '../models/person_ref.dart';
 ///   scope = "global"  -> made by the Super Admin, visible to every organization
 ///   scope = "org"     -> made by an Org Admin, visible only to that organization
 class CategoryRepository {
-  CategoryRepository({FirebaseFirestore? db})
-      : _db = db ?? FirebaseFirestore.instance;
-
-  final FirebaseFirestore _db;
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
 
   CollectionReference<Map<String, dynamic>> get _col =>
       _db.collection('assetCategories');

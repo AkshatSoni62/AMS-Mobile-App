@@ -33,7 +33,7 @@ class _ReturnAssetDialogState extends State<ReturnAssetDialog> {
             Text('Take the asset back from ${widget.holderName}.'),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
-              value: _status,
+              initialValue: _status,
               isExpanded: true,
               decoration: const InputDecoration(
                 labelText: 'Status after return',

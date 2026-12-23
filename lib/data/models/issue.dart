@@ -12,6 +12,7 @@ class Issue {
     required this.issueCategory,
     required this.status,
     required this.description,
+    this.imageUrl,
     this.createdBy,
     this.handledBy,
     this.createdAt,
@@ -24,6 +25,7 @@ class Issue {
   final String issueCategory; // hardware | software | physicalDamage | notWorking | other
   final String status; // awaitingInspection | underReview | inProgress | resolved
   final String description;
+  final String? imageUrl;
   final PersonRef? createdBy; // who reported it
   final PersonRef? handledBy; // who manages it (null = nobody yet)
   final DateTime? createdAt;
@@ -69,6 +71,7 @@ class Issue {
       issueCategory: (d['issueCategory'] ?? 'other') as String,
       status: (d['status'] ?? 'awaitingInspection') as String,
       description: (d['description'] ?? '') as String,
+      imageUrl: d['imageUrl'] as String?,
       createdBy: d['createdBy'] is Map
           ? PersonRef.fromMap(Map<String, dynamic>.from(d['createdBy'] as Map))
           : null,

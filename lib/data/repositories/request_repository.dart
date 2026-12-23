@@ -7,10 +7,7 @@ import '../models/person_ref.dart';
 
 /// Firestore work for requests: organizations/{orgId}/requests
 class RequestRepository {
-  RequestRepository({FirebaseFirestore? db})
-    : _db = db ?? FirebaseFirestore.instance;
-
-  final FirebaseFirestore _db;
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
 
   /// An employee asks for an available asset. Starts as "pending".
   Future<void> createNewAssetRequest({
