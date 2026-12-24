@@ -1,6 +1,8 @@
+import 'package:ams_app/features/org_admin/views/category_types_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../org_admin/viewmodels/asset_type_viewmodel.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../../data/models/asset_category.dart';
 import '../viewmodels/category_viewmodel.dart';
@@ -8,6 +10,7 @@ import '../viewmodels/organization_viewmodel.dart';
 import 'category_details_screen.dart';
 import 'category_form_screen.dart';
 import 'category_status_dialog.dart';
+
 
 /// Super Admin "Categories" tab. Two sections:
 ///  1. Global categories: add, edit, deactivate.
@@ -36,23 +39,29 @@ class CategoriesScreen extends ConsumerWidget {
   }
 
   // Organization categories are view only: canEdit = false.
-  void _openOrgDetails(
-    BuildContext context,
-    AssetCategory category,
-    String? orgName,
-  ) {
+  // Organization categories are view only.
+  void _openOrgDetails(BuildContext context, AssetCategory category) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => CategoryDetailsScreen(
-          categoryId: category.id,
-          orgId: category.orgId,
-          orgName: orgName,
+        builder: (_) => CategoryTypesScreen(
+          category: category,
+          orgId: category.orgId!,
           canEdit: false,
         ),
       ),
     );
   }
+  int _detailCount(WidgetRef ref, AssetCategory category) {
+    var count = category.attributes.length;
+    if (category.orgId == null) return count;
 
+    final types =
+        ref.watch(orgAssetTypesProvider(category.orgId!)).asData?.value ?? [];
+    for (final t in types) {
+      if (t.categoryId == category.id) count += t.customAttributes.length;
+    }
+    return count;
+  }
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // Three live lists: global categories, organization categories,
@@ -60,6 +69,7 @@ class CategoriesScreen extends ConsumerWidget {
     final globalAsync = ref.watch(categoriesProvider);
     final orgCatsAsync = ref.watch(allOrgCategoriesProvider);
     final orgsAsync = ref.watch(organizationsProvider);
+
 
     if (globalAsync.hasError) {
       return Center(
@@ -162,16 +172,17 @@ class CategoriesScreen extends ConsumerWidget {
               child: ListTile(
                 title: Text(category.name,
                     style: const TextStyle(fontWeight: FontWeight.w600)),
+
                 // shows which organization owns it
                 subtitle: Text(
                   '${orgNames[category.orgId] ?? category.orgId ?? 'Unknown organization'}'
-                      ' · ${category.attributes.length} details',
+                      ' . ${_detailCount(ref,category)} details',
                 ),
                 trailing: StatusPill(active: category.isActive),
                 onTap: () => _openOrgDetails(
                   context,
                   category,
-                  orgNames[category.orgId],
+             //     orgNames[category.orgId],
                 ),
               ),
             ),

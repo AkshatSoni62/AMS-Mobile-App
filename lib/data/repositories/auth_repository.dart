@@ -19,6 +19,10 @@ class AuthRepository {
       password: password,
     );
   }
+  //Saves the Last preferred org
+  Future<void> saveLastOrg(String uid, String orgId) {
+    return _db.collection(Collections.users).doc(uid).update({'lastOrgId': orgId});
+  }
 
   Future<void> sendPasswordReset(String email) {
     return _auth.sendPasswordResetEmail(email: _clean(email));
@@ -58,13 +62,13 @@ class AuthRepository {
           createdAt: createdAt);
     }
 
+
     final orgIds = List<String>.from(user['organizationIds'] ?? const []);
     if (orgIds.isEmpty) {
       throw const AuthFailure('You are not a member of any organization yet.');
     }
-    final orgId = (preferredOrgId != null && orgIds.contains(preferredOrgId))
-        ? preferredOrgId
-        : orgIds.first;
+    final wanted = preferredOrgId ?? user['lastOrgId'] as String?;
+    final String orgId = orgIds.contains(wanted) ? wanted! : orgIds.first;
 
     final orgRef = _db.collection(Collections.organizations).doc(orgId);
 

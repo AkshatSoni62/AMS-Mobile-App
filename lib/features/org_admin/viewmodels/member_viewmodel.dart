@@ -9,6 +9,7 @@ import '../../../data/models/person_ref.dart';
 import '../../../data/repositories/member_repository.dart';
 import '../../auth/viewmodels/auth_viewmodel.dart';
 
+
 final memberRepositoryProvider =
     Provider<MemberRepository>((ref) => MemberRepository());
 

@@ -48,7 +48,14 @@ class IssueRepository {
       return list;
     });
   }
-
+  Future<void> saveRemark(String orgId, String issueId, String remark) {
+    return _db
+        .collection(Collections.organizations)
+        .doc(orgId)
+        .collection('issues')
+        .doc(issueId)
+        .update({'remark': remark});
+  }
   /// Someone reports a problem on an asset that is assigned to him.
   /// It starts as "awaitingInspection" and nobody handles it yet.
   Future<void> createIssue({

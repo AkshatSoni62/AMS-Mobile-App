@@ -19,12 +19,15 @@ class SuperAdminShell extends StatefulWidget {
 class _SuperAdminShellState extends State<SuperAdminShell> {
   int _index = 0;
   String _orgFilter = 'all';
+  Key _orgsKey = UniqueKey();
+  final Set<int> _visited = {0}; // pages opened so far
 
   static const _titles = ['Dashboard', 'Organizations', 'Categories', 'Profile'];
 
   void _openOrganizations(String filter) {
     setState(() {
       _orgFilter = filter;
+      _orgsKey = UniqueKey(); // apply the new filter
       _index = 1;
     });
   }
@@ -33,21 +36,34 @@ class _SuperAdminShellState extends State<SuperAdminShell> {
     setState(() => _index = 2);
   }
 
+  // The page for each index.
+  Widget _page(int index) {
+    switch (index) {
+      case 0:
+        return SuperAdminDashboardScreen(
+          onOpenOrganizations: _openOrganizations,
+          onOpenCategories: _openCategories,
+        );
+      case 1:
+        return OrganizationsScreen(key: _orgsKey, initialFilter: _orgFilter);
+      case 2:
+        return const CategoriesScreen();
+      default:
+        return const ProfileScreen();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    _visited.add(_index); // mark the current page as opened
+
     return Scaffold(
       appBar: AppBar(title: Text(_titles[_index])),
       body: IndexedStack(
         index: _index,
-        children: [
-          SuperAdminDashboardScreen(
-            onOpenOrganizations: _openOrganizations,
-            onOpenCategories: _openCategories,
-          ),
-          OrganizationsScreen(initialFilter: _orgFilter),
-          const CategoriesScreen(),
-          const ProfileScreen(),
-        ],
+        children: List.generate(_titles.length, (i) {
+          return _visited.contains(i) ? _page(i) : const SizedBox.shrink();
+        }),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,

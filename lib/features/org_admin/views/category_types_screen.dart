@@ -16,10 +16,14 @@ class CategoryTypesScreen extends ConsumerWidget {
     super.key,
     required this.category,
     required this.orgId,
+    this.canEdit = true,
+
   });
 
   final AssetCategory category;
   final String orgId;
+
+  final bool canEdit; // false for Super Admin
 
   void _showMessage(BuildContext context, String text) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
@@ -111,7 +115,7 @@ class CategoryTypesScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(category.name)),
-      floatingActionButton: category.isActive
+      floatingActionButton: canEdit && category.isActive
           ? FloatingActionButton.extended(
         onPressed: () => _addCustomType(context, ref, typesHere),
         icon: const Icon(Icons.add),
@@ -178,8 +182,9 @@ class CategoryTypesScreen extends ConsumerWidget {
                           '${type.customAttributes.length} custom attributes',
                         ),
                         trailing: StatusPill(active: type.isActive),
-                        onTap: () => _openAttributes(context, type),
+                        onTap: canEdit ? () => _openAttributes(context, type) : null,
                       ),
+                      if(canEdit)
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [

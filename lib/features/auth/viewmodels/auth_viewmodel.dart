@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
+import 'package:flutter/foundation.dart';
 import '../../../core/auth_failure.dart';
 import '../../../data/models/user_session.dart';
 import '../../../data/repositories/auth_repository.dart';
@@ -152,9 +152,13 @@ class AuthViewModel extends Notifier<AuthState> {
 
     state = state.copyWith(busy: true, clearError: true);
     try {
-      final fresh =
-          await _repo.loadSession(current.uid, preferredOrgId: orgId);
+      final fresh = await _repo.loadSession(current.uid, preferredOrgId: orgId);
       if (!_disposed) state = state.copyWith(session: fresh);
+      try {
+        await _repo.saveLastOrg(current.uid, orgId);
+      } catch (e) {
+        debugPrint('SAVE LAST ORG: $e');
+      }
       return null;
     } on AuthFailure catch (e) {
       return e.message;

@@ -75,7 +75,7 @@ class MemberRepository {
     return _db
         .collection(Collections.invitations)
         .where('orgId', isEqualTo: orgId)
-        .where('status', isEqualTo: 'pending')
+        .where('status', whereIn:['pending', 'rejected'] )
         .snapshots()
         .map((snap) => snap.docs.map(Invitation.fromDoc).toList());
   }
@@ -270,11 +270,11 @@ class MemberRepository {
 
   /// Rejects a pending invitation so it disappears from the user's list.
   Future<void> rejectInvitation(Invitation invite) {
-    return _db.collection(Collections.invitations).doc(invite.id).delete();
-   // return _db.collection(Collections.invitations).doc(invite.id).update({
-   //   'status': 'rejected',
-   //   'rejectedAt': FieldValue.serverTimestamp(),
-   // });
+   // return _db.collection(Collections.invitations).doc(invite.id).delete();
+    return _db.collection(Collections.invitations).doc(invite.id).update({
+      'status': 'rejected',
+     'rejectedAt': FieldValue.serverTimestamp(),
+    });
   }
 
 

@@ -19,7 +19,7 @@ class AuthGate extends ConsumerWidget {
     }
     if (auth.status == AuthStatus.signedIn && auth.session != null) {
       return FirstLoginTracker(
-        key: ValueKey(auth.session!.uid),
+        key: ValueKey('${auth.session!.uid}-${auth.session!.orgId}'),
         session: auth.session!,
         child: RoleRouter(session: auth.session!),
       );

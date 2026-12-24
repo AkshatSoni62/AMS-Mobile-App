@@ -15,9 +15,9 @@ class SuperAdminDashboardScreen extends ConsumerWidget {
 
   /// Open the Organizations tab. filter = all | active | inactive.
   final void Function(String filter) onOpenOrganizations;
+  final void Function() onOpenCategories;
 
-  /// Open the Categories tab.
-  final VoidCallback onOpenCategories;
+
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -80,7 +80,7 @@ class SuperAdminDashboardScreen extends ConsumerWidget {
             label: 'Global Categories',
             value: totalGlobalCats,
             color: Colors.indigo,
-            onTap: onOpenCategories,
+            onTap:() => onOpenCategories,
           ),
         ),
       ],

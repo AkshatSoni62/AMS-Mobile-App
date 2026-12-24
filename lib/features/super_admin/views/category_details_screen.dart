@@ -7,6 +7,7 @@ import '../viewmodels/category_viewmodel.dart';
 import 'category_form_screen.dart';
 import 'category_status_dialog.dart';
 
+
 /// Everything about ONE category.
 /// Used by the Super Admin (orgId = null, can edit) and by an Org Admin
 /// (orgId = their organization; can edit their own categories, but a global

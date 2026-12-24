@@ -54,6 +54,8 @@ class _OrgUsersScreenState extends ConsumerState<OrgUsersScreen> {
       return const Center(child: Text('No organization found.'));
     }
     final membersAsync = ref.watch(orgMembersProvider(orgId));
+    final allInvites =
+        ref.watch(orgInvitationsProvider(orgId)).asData?.value ?? [];
     final label = _role == Roles.assetManager ? 'managers' : 'employees';
 
     return Scaffold(
@@ -120,13 +122,34 @@ class _OrgUsersScreenState extends ConsumerState<OrgUsersScreen> {
                       m.employeeId.toLowerCase().contains(q);
                 }).toList();
 
-                if (list.isEmpty) {
+                final invites = allInvites.where((i) {
+                  if (i.role != _role) return false;
+                  return q.isEmpty ||
+                      i.name.toLowerCase().contains(q) ||
+                      i.email.toLowerCase().contains(q);
+                }).toList();
+
+                if (list.isEmpty && invites.isEmpty) {
                   return Center(child: Text('No $label found.'));
                 }
                 return ListView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                  itemCount: list.length,
-                  itemBuilder: (_, i) => _UserCard(member: list[i], orgId: orgId),
+                  itemCount: invites.length + list.length,
+                  itemBuilder: (_, i) {
+                    if (i < invites.length) {
+                      final invite = invites[i];
+                      return Card(
+                        child: ListTile(
+                          title: Text(invite.name),
+                          subtitle: Text(invite.email),
+                          trailing: Chip(
+                            label: Text(invite.isRejected ? 'Rejected' : 'Invited'),
+                          ),
+                        ),
+                      );
+                    }
+                    return _UserCard(member: list[i - invites.length], orgId: orgId);
+                  },
                 );
               },
             ),

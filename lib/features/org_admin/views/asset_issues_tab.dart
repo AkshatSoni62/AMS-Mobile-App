@@ -7,6 +7,7 @@ import '../../../data/models/issue.dart';
 import '../viewmodels/issue_viewmodel.dart';
 import 'report_issue_screen.dart';
 
+
 /// Issues reported on assets. Two lists:
 ///  - Employee Issues: reported by employees
 ///  - Asset Manager Issues: reported by any Asset Manager (they hold assets
@@ -65,7 +66,37 @@ class _AssetIssuesTabState extends ConsumerState<AssetIssuesTab> {
       ),
     );
     if (status == null) return;
+    if (!mounted) return;
 
+// Remark popup
+    var remark = '';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Remark'),
+        content: TextField(
+          maxLines: 3,
+          decoration: const InputDecoration(hintText: 'Write a remark'),
+          onChanged: (value) => remark = value,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+
+    await ref
+        .read(issueRepositoryProvider)
+        .saveRemark(widget.orgId, issue.id, remark.trim());
+    if (!mounted) return;
     final String? error = await ref
         .read(issueActionsProvider.notifier)
         .setStatus(orgId: widget.orgId, issueId: issue.id, status: status);

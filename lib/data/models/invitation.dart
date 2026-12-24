@@ -36,6 +36,7 @@ class Invitation {
   final DateTime? createdAt;
 
   bool get isPending => status == 'pending';
+  bool get isRejected => status == 'rejected';
 
   factory Invitation.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final d = doc.data() ?? <String, dynamic>{};
